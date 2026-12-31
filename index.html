@@ -39,8 +39,19 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
     }
     h1 { margin: 0; font-size: 1.25rem; }
+    .lang-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .tabs {
       display: flex;
       gap: 8px;
@@ -78,6 +89,19 @@
       border-radius: 10px;
       font-size: 0.85rem;
       font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .edit-mode-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: var(--warn);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
       margin-bottom: 14px;
     }
 
@@ -255,7 +279,7 @@
     .weight-wrap span {
       font-size: 0.7rem;
       color: var(--muted);
-      margin-left: 3px;
+      margin-inline-end: 3px;
     }
     .weight-input {
       width: 100%;
@@ -613,39 +637,47 @@
 
 <header>
   <div class="header-top">
-    <h1>פול באדי 💪</h1>
+    <h1 id="appTitle">פול באדי 💪</h1>
+    <button class="lang-btn" id="langToggleBtn" onclick="toggleLang()">EN</button>
   </div>
   <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('workout')">אימון נוכחי</button>
-    <button class="tab-btn" onclick="switchTab('history')">היסטוריה</button>
+    <button class="tab-btn active" id="tabBtnWorkout" onclick="switchTab('workout')">אימון נוכחי</button>
+    <button class="tab-btn" id="tabBtnHistory" onclick="switchTab('history')">היסטוריה</button>
   </div>
 </header>
 
 <div class="container">
-  <!-- Workout Tab -->
+  <!-- Workout / Edit History Tab -->
   <div id="tab-workout">
-    <div class="last-loaded-bar">
-      <span id="lastLoadedText">נטען מהאימון: --</span>
+    <div id="lastLoadedBar" class="last-loaded-bar">
+      <span id="lastLoadedText"></span>
+    </div>
+    <div id="editModeBanner" class="edit-mode-banner hidden">
+      <span id="editModeText"></span>
     </div>
 
     <div id="workoutList"></div>
 
     <div class="add-group-row">
-      <button class="btn-outline" onclick="openAddModal('single')">+ הוסף תרגיל יחיד</button>
-      <button class="btn-outline" onclick="openAddModal('superset')">+ הוסף סופרסט</button>
+      <button class="btn-outline" id="btnAddSingle" onclick="openAddModal('single')"></button>
+      <button class="btn-outline" id="btnAddSuperset" onclick="openAddModal('superset')"></button>
     </div>
 
-    <div class="actions-bar">
-      <button class="btn-primary" onclick="saveWorkout()">שמור אימון להיסטוריה</button>
-      <button class="btn-secondary" onclick="resetToLastWorkout()">אימון חדש / טען מהאחרון</button>
+    <div id="currentActionsBar" class="actions-bar">
+      <button class="btn-primary" id="btnSaveWorkout" onclick="saveWorkout()"></button>
+      <button class="btn-secondary" id="btnResetWorkout" onclick="resetToLastWorkout()"></button>
+    </div>
+    <div id="editActionsBar" class="actions-bar hidden">
+      <button class="btn-primary" id="btnSaveEditHistory" onclick="saveEditedHistory()"></button>
+      <button class="btn-secondary" id="btnCancelEditHistory" onclick="cancelEditHistory()"></button>
     </div>
   </div>
 
   <!-- History Tab -->
   <div id="tab-history" class="hidden">
     <div style="display:flex; gap:8px; margin-bottom:12px;">
-      <button class="btn-secondary" style="flex:1" onclick="exportBackup()">הורד גיבוי JSON</button>
-      <button class="btn-secondary" style="flex:1" onclick="copyAllHistory()">העתק הכל</button>
+      <button class="btn-secondary" style="flex:1" id="btnExportBackup" onclick="exportBackup()"></button>
+      <button class="btn-secondary" style="flex:1" id="btnCopyAll" onclick="copyAllHistory()"></button>
     </div>
 
     <div class="cal-card">
@@ -665,10 +697,10 @@
 <div class="timer-bar">
   <div class="timer-display" id="timerDisplay">01:00</div>
   <div class="timer-btns">
-    <button class="t-btn" onclick="startTimer(60)">60ש</button>
-    <button class="t-btn" onclick="startTimer(90)">90ש</button>
-    <button class="t-btn" onclick="startTimer(120)">120ש</button>
-    <button class="t-btn danger" onclick="stopTimer()">עצור</button>
+    <button class="t-btn" id="btnT60" onclick="startTimer(60)"></button>
+    <button class="t-btn" id="btnT90" onclick="startTimer(90)"></button>
+    <button class="t-btn" id="btnT120" onclick="startTimer(120)"></button>
+    <button class="t-btn danger" id="btnTStop" onclick="stopTimer()"></button>
   </div>
 </div>
 
@@ -681,6 +713,170 @@
   // מפתח קבוע לשמירת נתונים - לא ישתנה בעדכונים עתידיים
   const STORAGE_KEY = 'workout_tracker_v2_data';
   const TIMER_END_KEY = 'workout_tracker_timer_end';
+  const LANG_KEY = 'workout_tracker_lang';
+
+  const I18N = {
+    he: {
+      dir: 'rtl',
+      appTitle: 'פול באדי 💪',
+      docTitle: 'מעקב אימונים - Full Body',
+      toggleLang: 'EN',
+      tabWorkout: 'אימון נוכחי',
+      tabHistory: 'היסטוריה',
+      loadedFrom: 'נטען מהאימון:',
+      editingDate: 'עריכת אימון מתאריך:',
+      addSingle: '+ הוסף תרגיל יחיד',
+      addSuperset: '+ הוסף סופרסט',
+      saveWorkout: 'שמור אימון להיסטוריה',
+      resetWorkout: 'אימון חדש / טען מהאחרון',
+      saveChanges: 'שמור שינויים',
+      cancel: 'ביטול',
+      exportBackup: 'הורד גיבוי JSON',
+      copyAll: 'העתק הכל',
+      kg: 'ק״ג',
+      prevNotePrefix: 'מהאימון הקודם:',
+      notePlaceholder: 'הערה לאימון הזה / יעד לפעם הבאה...',
+      addSet: '+ הוסף סט',
+      removeSetTitle: 'הסר סט',
+      dragTitle: 'גרור לשינוי סדר',
+      editTitle: 'ערוך שמות או מחק',
+      collapseTitle: 'מזער',
+      expandTitle: 'פתח',
+      editGroupPrefix: 'עריכת',
+      superset: 'סופרסט',
+      exercise: 'תרגיל',
+      exNum: 'תרגיל',
+      exName: 'שם התרגיל',
+      save: 'שמור',
+      delete: 'מחק',
+      confirmDeleteGroup: 'למחוק מהאימון?',
+      addGroupHeaderSingle: 'הוספת תרגיל יחיד',
+      addGroupHeaderSuperset: 'הוספת סופרסט (2 תרגילים)',
+      ex1Label: 'שם תרגיל 1',
+      ex2Label: 'שם תרגיל 2',
+      ex1Placeholder: 'למשל: לחיצת כתפיים',
+      ex2Placeholder: 'למשל: חתירה בכבל',
+      addBtn: 'הוסף',
+      alertNeedEx1: 'יש להזין שם תרגיל.',
+      alertNeedEx2: 'יש להזין שם לתרגיל השני.',
+      alertNoSetsDone: 'לא סימנת אף סט ב-✓. סמן לפחות סט אחד לפני השמירה.',
+      alertWorkoutSaved: 'האימון נשמר בהיסטוריה!',
+      alertHistoryUpdated: 'השינויים נשמרו בהיסטוריה!',
+      confirmReset: 'לאפס את האימון הנוכחי ולטעון מחדש מהאימון האחרון?',
+      selectCalDay: 'בחר יום מסומן בירוק בלוח השנה לצפייה באימון.',
+      workoutOn: 'אימון',
+      copy: 'העתק',
+      edit: 'ערוך',
+      notePrefix: 'הערה:',
+      alertCopied: 'האימון הועתק!',
+      alertCopiedAll: 'כל ההיסטוריה הועתקה!',
+      t60: '60ש',
+      t90: '90ש',
+      t120: '120ש',
+      tStop: 'עצור',
+      notifTitle: 'נגמרה המנוחה!',
+      notifBody: 'זמן לסט הבא',
+      months: ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'],
+      dow: ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳']
+    },
+    en: {
+      dir: 'ltr',
+      appTitle: 'Full Body 💪',
+      docTitle: 'Workout Tracker - Full Body',
+      toggleLang: 'עב',
+      tabWorkout: 'Current Workout',
+      tabHistory: 'History',
+      loadedFrom: 'Loaded from:',
+      editingDate: 'Editing workout:',
+      addSingle: '+ Add Exercise',
+      addSuperset: '+ Add Superset',
+      saveWorkout: 'Save Workout to History',
+      resetWorkout: 'New Workout / Load Last',
+      saveChanges: 'Save Changes',
+      cancel: 'Cancel',
+      exportBackup: 'Download JSON Backup',
+      copyAll: 'Copy All',
+      kg: 'kg',
+      prevNotePrefix: 'Previous note:',
+      notePlaceholder: 'Note for this workout / next target...',
+      addSet: '+ Add Set',
+      removeSetTitle: 'Remove set',
+      dragTitle: 'Drag to reorder',
+      editTitle: 'Edit names or delete',
+      collapseTitle: 'Collapse',
+      expandTitle: 'Expand',
+      editGroupPrefix: 'Edit',
+      superset: 'Superset',
+      exercise: 'Exercise',
+      exNum: 'Exercise',
+      exName: 'Exercise Name',
+      save: 'Save',
+      delete: 'Delete',
+      confirmDeleteGroup: 'Delete from workout?',
+      addGroupHeaderSingle: 'Add Single Exercise',
+      addGroupHeaderSuperset: 'Add Superset (2 exercises)',
+      ex1Label: 'Exercise 1 Name',
+      ex2Label: 'Exercise 2 Name',
+      ex1Placeholder: 'e.g. Overhead Press',
+      ex2Placeholder: 'e.g. Cable Row',
+      addBtn: 'Add',
+      alertNeedEx1: 'Please enter an exercise name.',
+      alertNeedEx2: 'Please enter a name for the second exercise.',
+      alertNoSetsDone: 'No sets checked with ✓. Check at least one set before saving.',
+      alertWorkoutSaved: 'Workout saved to history!',
+      alertHistoryUpdated: 'History workout updated!',
+      confirmReset: 'Reset current workout and reload from the latest workout?',
+      selectCalDay: 'Select a green highlighted day on the calendar to view the workout.',
+      workoutOn: 'Workout',
+      copy: 'Copy',
+      edit: 'Edit',
+      notePrefix: 'Note:',
+      alertCopied: 'Workout copied!',
+      alertCopiedAll: 'All history copied!',
+      t60: '60s',
+      t90: '90s',
+      t120: '120s',
+      tStop: 'Stop',
+      notifTitle: 'Rest is over!',
+      notifBody: 'Time for the next set',
+      months: ['January','February','March','April','May','June','July','August','September','October','November','December'],
+      dow: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+    }
+  };
+
+  let currentLang = localStorage.getItem(LANG_KEY) || 'he';
+  function t() { return I18N[currentLang] || I18N.he; }
+
+  function applyLanguage() {
+    const tr = t();
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = tr.dir;
+    document.title = tr.docTitle;
+    document.getElementById('appTitle').textContent = tr.appTitle;
+    document.getElementById('langToggleBtn').textContent = tr.toggleLang;
+    document.getElementById('tabBtnWorkout').textContent = tr.tabWorkout;
+    document.getElementById('tabBtnHistory').textContent = tr.tabHistory;
+    document.getElementById('btnAddSingle').textContent = tr.addSingle;
+    document.getElementById('btnAddSuperset').textContent = tr.addSuperset;
+    document.getElementById('btnSaveWorkout').textContent = tr.saveWorkout;
+    document.getElementById('btnResetWorkout').textContent = tr.resetWorkout;
+    document.getElementById('btnSaveEditHistory').textContent = tr.saveChanges;
+    document.getElementById('btnCancelEditHistory').textContent = tr.cancel;
+    document.getElementById('btnExportBackup').textContent = tr.exportBackup;
+    document.getElementById('btnCopyAll').textContent = tr.copyAll;
+    document.getElementById('btnT60').textContent = tr.t60;
+    document.getElementById('btnT90').textContent = tr.t90;
+    document.getElementById('btnT120').textContent = tr.t120;
+    document.getElementById('btnTStop').textContent = tr.tStop;
+    renderWorkout();
+    renderCalendar();
+  }
+
+  function toggleLang() {
+    currentLang = currentLang === 'he' ? 'en' : 'he';
+    localStorage.setItem(LANG_KEY, currentLang);
+    applyLanguage();
+  }
 
   const DEFAULT_TEMPLATE = {
     date: '30/12/26',
@@ -768,7 +964,6 @@
 
   function normalizeWorkout(w) {
     if (w.groups) return w;
-    // תאימות אחורה לגרסה הקודמת (supersets -> groups)
     return {
       date: w.date,
       groups: (w.supersets || []).map(ss => ({
@@ -805,17 +1000,33 @@
     };
   }
 
+  function cloneAsEditableHistory(template) {
+    const norm = normalizeWorkout(template);
+    return {
+      date: norm.date,
+      groups: norm.groups.map(g => ({
+        type: g.exercises.length > 1 ? 'superset' : 'single',
+        collapsed: false,
+        exercises: g.exercises.map(ex => ({
+          name: ex.name,
+          prevNote: '',
+          note: ex.note || '',
+          sets: ex.sets.map(s => ({
+            weight: s.weight,
+            reps: s.reps,
+            done: true
+          }))
+        }))
+      }))
+    };
+  }
+
   function getTodayStr() {
     const d = new Date();
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const yy = String(d.getFullYear()).slice(-2);
     return `${dd}/${mm}/${yy}`;
-  }
-
-  function parseDateStr(str) {
-    const [dd, mm, yy] = str.split('/').map(Number);
-    return new Date(2000 + yy, mm - 1, dd);
   }
 
   function loadState() {
@@ -840,17 +1051,43 @@
   let calDate = new Date();
   let selectedDateStr = state.history[0]?.date || null;
 
+  // Editing history state (null = normal current workout mode)
+  let editingHistoryIdx = null;
+  let editingDraft = null;
+
+  function activeWorkout() {
+    return editingDraft || state.current;
+  }
+
+  function persistIfCurrent() {
+    if (!editingDraft) saveState();
+  }
+
   function saveState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }
 
   function renderWorkout() {
-    const last = state.history[0] || DEFAULT_TEMPLATE;
-    document.getElementById('lastLoadedText').textContent = `נטען מהאימון: ${last.date}`;
+    const tr = t();
+    const isEditing = editingDraft !== null;
+    const w = activeWorkout();
+
+    document.getElementById('lastLoadedBar').classList.toggle('hidden', isEditing);
+    document.getElementById('currentActionsBar').classList.toggle('hidden', isEditing);
+    document.getElementById('editModeBanner').classList.toggle('hidden', !isEditing);
+    document.getElementById('editActionsBar').classList.toggle('hidden', !isEditing);
+
+    if (isEditing) {
+      document.getElementById('editModeText').textContent = `${tr.editingDate} ${w.date}`;
+    } else {
+      const last = state.history[0] || DEFAULT_TEMPLATE;
+      document.getElementById('lastLoadedText').textContent = `${tr.loadedFrom} ${last.date}`;
+    }
+
     const container = document.getElementById('workoutList');
     container.innerHTML = '';
 
-    state.current.groups.forEach((group, gIdx) => {
+    w.groups.forEach((group, gIdx) => {
       const card = document.createElement('div');
       card.className = `group-card ${group.collapsed ? 'collapsed' : ''}`;
       card.dataset.gidx = gIdx;
@@ -861,7 +1098,7 @@
         .join('');
 
       const dragHandleHtml = group.collapsed
-        ? `<div class="drag-handle" onpointerdown="startDrag(event, ${gIdx})" title="גרור לשינוי סדר"><span></span><span></span></div>`
+        ? `<div class="drag-handle" onpointerdown="startDrag(event, ${gIdx})" title="${tr.dragTitle}"><span></span><span></span></div>`
         : '';
 
       const headerHtml = `
@@ -871,8 +1108,8 @@
             <div class="group-titles">${titlesHtml}</div>
           </div>
           <div class="header-actions">
-            <button class="icon-btn" onclick="openEditModal(${gIdx})" title="ערוך שמות או מחק">✎</button>
-            <button class="icon-btn" onclick="toggleCollapse(${gIdx})" title="${group.collapsed ? 'פתח' : 'מזער'}">${group.collapsed ? '+' : '−'}</button>
+            <button class="icon-btn" onclick="openEditModal(${gIdx})" title="${tr.editTitle}">✎</button>
+            <button class="icon-btn" onclick="toggleCollapse(${gIdx})" title="${group.collapsed ? tr.expandTitle : tr.collapseTitle}">${group.collapsed ? '+' : '−'}</button>
           </div>
         </div>
       `;
@@ -894,7 +1131,7 @@
             <div class="set-row ${isDone ? 'done' : 'pending'}">
               <div class="set-num">${idx + 1}</div>
               <div class="weight-wrap">
-                <span>ק״ג</span>
+                <span>${tr.kg}</span>
                 <input class="weight-input" type="number" step="0.5" value="${set.weight}"
                   ${isDone ? '' : 'disabled'}
                   onchange="updateWeight(${gIdx}, ${eIdx}, ${idx}, this.value)" />
@@ -908,7 +1145,7 @@
                 ${showCheck ? `<button class="check-btn" onclick="toggleSetDone(${gIdx}, ${eIdx}, ${idx})">✓</button>` : ''}
               </div>
               <div class="remove-slot">
-                ${!isDone ? `<button class="remove-set-btn" onclick="removeSet(${gIdx}, ${eIdx}, ${idx})" title="הסר סט">×</button>` : ''}
+                ${!isDone || isEditing ? `<button class="remove-set-btn" onclick="removeSet(${gIdx}, ${eIdx}, ${idx})" title="${tr.removeSetTitle}">×</button>` : ''}
               </div>
             </div>
           `;
@@ -917,13 +1154,13 @@
         bodyHtml += `
           <div class="exercise-block">
             ${isSuperset ? `<div class="ex-subtitle">${escapeHtml(ex.name)}</div>` : ''}
-            ${ex.prevNote ? `<div class="prev-note">מהאימון הקודם: ${escapeHtml(ex.prevNote)}</div>` : ''}
-            <input class="note-input" placeholder="הערה לאימון הזה / יעד לפעם הבאה..."
+            ${ex.prevNote && !isEditing ? `<div class="prev-note">${tr.prevNotePrefix} ${escapeHtml(ex.prevNote)}</div>` : ''}
+            <input class="note-input" placeholder="${tr.notePlaceholder}"
               value="${escapeAttr(ex.note || '')}"
               onchange="updateNote(${gIdx}, ${eIdx}, this.value)" />
             ${setsHtml}
-            <button class="add-set-btn" ${allDone ? '' : 'disabled'} onclick="addSet(${gIdx}, ${eIdx})">
-              + הוסף סט
+            <button class="add-set-btn" ${allDone || isEditing ? '' : 'disabled'} onclick="addSet(${gIdx}, ${eIdx})">
+              ${tr.addSet}
             </button>
           </div>
         `;
@@ -938,58 +1175,54 @@
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   }
-  function escapeAttr(s) {
-    return escapeHtml(s);
-  }
+  function escapeAttr(s) { return escapeHtml(s); }
 
   function toggleCollapse(gIdx) {
-    state.current.groups[gIdx].collapsed = !state.current.groups[gIdx].collapsed;
-    saveState();
+    activeWorkout().groups[gIdx].collapsed = !activeWorkout().groups[gIdx].collapsed;
+    persistIfCurrent();
     renderWorkout();
   }
 
   function updateWeight(gIdx, eIdx, idx, val) {
-    state.current.groups[gIdx].exercises[eIdx].sets[idx].weight = parseFloat(val) || 0;
-    saveState();
+    activeWorkout().groups[gIdx].exercises[eIdx].sets[idx].weight = parseFloat(val) || 0;
+    persistIfCurrent();
   }
 
   function changeReps(gIdx, eIdx, idx, delta) {
-    const s = state.current.groups[gIdx].exercises[eIdx].sets[idx];
+    const s = activeWorkout().groups[gIdx].exercises[eIdx].sets[idx];
     if (!s.done) return;
     s.reps = Math.max(0, s.reps + delta);
-    saveState();
+    persistIfCurrent();
     renderWorkout();
   }
 
   function updateNote(gIdx, eIdx, val) {
-    state.current.groups[gIdx].exercises[eIdx].note = val;
-    saveState();
+    activeWorkout().groups[gIdx].exercises[eIdx].note = val;
+    persistIfCurrent();
   }
 
   function toggleSetDone(gIdx, eIdx, idx) {
-    const s = state.current.groups[gIdx].exercises[eIdx].sets[idx];
+    const s = activeWorkout().groups[gIdx].exercises[eIdx].sets[idx];
     s.done = !s.done;
-    saveState();
+    persistIfCurrent();
     renderWorkout();
-    // הטיימר ידני בלבד (לא מופעל אוטומטית)
   }
 
   function removeSet(gIdx, eIdx, idx) {
-    const sets = state.current.groups[gIdx].exercises[eIdx].sets;
-    if (sets[idx].done) return;
+    const sets = activeWorkout().groups[gIdx].exercises[eIdx].sets;
+    if (sets[idx].done && !editingDraft) return;
     sets.splice(idx, 1);
-    saveState();
+    persistIfCurrent();
     renderWorkout();
   }
 
   function addSet(gIdx, eIdx) {
-    const ex = state.current.groups[gIdx].exercises[eIdx];
+    const ex = activeWorkout().groups[gIdx].exercises[eIdx];
     const allDone = ex.sets.length > 0 && ex.sets.every(s => s.done);
-    if (!allDone) return;
+    if (!allDone && !editingDraft) return;
     const last = ex.sets[ex.sets.length - 1] || { weight: 0, reps: 10 };
-    // סט חדש מתווסף מופעל ומוכן לעריכה
     ex.sets.push({ weight: last.weight, reps: last.reps, done: true });
-    saveState();
+    persistIfCurrent();
     renderWorkout();
   }
 
@@ -998,9 +1231,9 @@
 
   function startDrag(e, gIdx) {
     e.preventDefault();
-    // מיזעור כל הקונטיינרים כדי שיהיה נוח לגרור
-    state.current.groups.forEach(g => g.collapsed = true);
-    saveState();
+    const w = activeWorkout();
+    w.groups.forEach(g => g.collapsed = true);
+    persistIfCurrent();
     renderWorkout();
 
     const container = document.getElementById('workoutList');
@@ -1030,6 +1263,7 @@
     const cards = Array.from(container.children);
     const draggedRect = dragState.draggedEl.getBoundingClientRect();
     const draggedCenterY = draggedRect.top + draggedRect.height / 2;
+    const w = activeWorkout();
 
     for (let i = 0; i < cards.length; i++) {
       if (i === dragState.currentIdx) continue;
@@ -1037,8 +1271,8 @@
       const centerY = rect.top + rect.height / 2;
       if ((i < dragState.currentIdx && draggedCenterY < centerY) ||
           (i > dragState.currentIdx && draggedCenterY > centerY)) {
-        const [moved] = state.current.groups.splice(dragState.currentIdx, 1);
-        state.current.groups.splice(i, 0, moved);
+        const [moved] = w.groups.splice(dragState.currentIdx, 1);
+        w.groups.splice(i, 0, moved);
         dragState.currentIdx = i;
         dragState.startY = e.clientY;
         dragState.draggedEl.style.transform = '';
@@ -1059,102 +1293,101 @@
     window.removeEventListener('pointerup', onDragEnd);
     window.removeEventListener('pointercancel', onDragEnd);
     dragState = null;
-    saveState();
+    persistIfCurrent();
     renderWorkout();
   }
 
   // --- Modals (Edit / Add Group) ---
   function openEditModal(gIdx) {
-    const group = state.current.groups[gIdx];
+    const tr = t();
+    const group = activeWorkout().groups[gIdx];
     const isSuperset = group.exercises.length > 1;
     let inputsHtml = '';
     group.exercises.forEach((ex, idx) => {
       inputsHtml += `
-        <label>${isSuperset ? `תרגיל ${idx + 1}` : 'שם התרגיל'}</label>
+        <label>${isSuperset ? `${tr.exNum} ${idx + 1}` : tr.exName}</label>
         <input id="editExName_${idx}" value="${escapeAttr(ex.name)}" />
       `;
     });
 
     document.getElementById('modalContent').innerHTML = `
-      <h3>עריכת ${isSuperset ? 'סופרסט' : 'תרגיל'}</h3>
+      <h3>${tr.editGroupPrefix} ${isSuperset ? tr.superset : tr.exercise}</h3>
       ${inputsHtml}
       <div class="modal-actions">
-        <button class="btn-primary" style="flex:1; padding:10px;" onclick="saveEditGroup(${gIdx})">שמור</button>
-        <button class="btn-secondary" style="padding:10px;" onclick="closeModal()">ביטול</button>
+        <button class="btn-primary" style="flex:1; padding:10px;" onclick="saveEditGroup(${gIdx})">${tr.save}</button>
+        <button class="btn-secondary" style="padding:10px;" onclick="closeModal()">${tr.cancel}</button>
       </div>
       <div style="margin-top:12px;">
-        <button class="btn-danger" style="width:100%;" onclick="deleteGroup(${gIdx})">מחק ${isSuperset ? 'סופרסט' : 'תרגיל'}</button>
+        <button class="btn-danger" style="width:100%;" onclick="deleteGroup(${gIdx})">${tr.delete} ${isSuperset ? tr.superset : tr.exercise}</button>
       </div>
     `;
     document.getElementById('modalBackdrop').classList.remove('hidden');
   }
 
   function saveEditGroup(gIdx) {
-    const group = state.current.groups[gIdx];
+    const group = activeWorkout().groups[gIdx];
     group.exercises.forEach((ex, idx) => {
       const val = document.getElementById(`editExName_${idx}`).value.trim();
       if (val) ex.name = val;
     });
-    saveState();
+    persistIfCurrent();
     closeModal();
     renderWorkout();
   }
 
   function deleteGroup(gIdx) {
-    if (!confirm('למחוק מהאימון הנוכחי?')) return;
-    state.current.groups.splice(gIdx, 1);
-    saveState();
+    if (!confirm(t().confirmDeleteGroup)) return;
+    activeWorkout().groups.splice(gIdx, 1);
+    persistIfCurrent();
     closeModal();
     renderWorkout();
   }
 
   function openAddModal(type) {
+    const tr = t();
     const isSuperset = type === 'superset';
     document.getElementById('modalContent').innerHTML = `
-      <h3>הוספת ${isSuperset ? 'סופרסט (2 תרגילים)' : 'תרגיל יחיד'}</h3>
-      <label>${isSuperset ? 'שם תרגיל 1' : 'שם התרגיל'}</label>
-      <input id="newEx1" placeholder="למשל: לחיצת כתפיים" />
+      <h3>${isSuperset ? tr.addGroupHeaderSuperset : tr.addGroupHeaderSingle}</h3>
+      <label>${isSuperset ? tr.ex1Label : tr.exName}</label>
+      <input id="newEx1" placeholder="${tr.ex1Placeholder}" />
       ${isSuperset ? `
-        <label>שם תרגיל 2</label>
-        <input id="newEx2" placeholder="למשל: חתירה בכבל" />
+        <label>${tr.ex2Label}</label>
+        <input id="newEx2" placeholder="${tr.ex2Placeholder}" />
       ` : ''}
       <div class="modal-actions">
-        <button class="btn-primary" style="flex:1; padding:10px;" onclick="confirmAddGroup('${type}')">הוסף</button>
-        <button class="btn-secondary" style="padding:10px;" onclick="closeModal()">ביטול</button>
+        <button class="btn-primary" style="flex:1; padding:10px;" onclick="confirmAddGroup('${type}')">${tr.addBtn}</button>
+        <button class="btn-secondary" style="padding:10px;" onclick="closeModal()">${tr.cancel}</button>
       </div>
     `;
     document.getElementById('modalBackdrop').classList.remove('hidden');
   }
 
   function confirmAddGroup(type) {
+    const tr = t();
     const name1 = document.getElementById('newEx1').value.trim();
-    if (!name1) return alert('יש להזין שם תרגיל.');
+    if (!name1) return alert(tr.alertNeedEx1);
     const exercises = [{
       name: name1,
       prevNote: '',
       note: '',
-      sets: [
-        { weight: 0, reps: 10, done: true }
-      ]
+      sets: [{ weight: 0, reps: 10, done: true }]
     }];
     if (type === 'superset') {
       const name2 = document.getElementById('newEx2').value.trim();
-      if (!name2) return alert('יש להזין שם לתרגיל השני.');
+      if (!name2) return alert(tr.alertNeedEx2);
       exercises.push({
         name: name2,
         prevNote: '',
         note: '',
-        sets: [
-          { weight: 0, reps: 10, done: true }
-        ]
+        sets: [{ weight: 0, reps: 10, done: true }]
       });
     }
-    state.current.groups.push({
+    activeWorkout().groups.push({
       type,
       collapsed: false,
       exercises
     });
-    saveState();
+    persistIfCurrent();
     closeModal();
     renderWorkout();
   }
@@ -1163,13 +1396,63 @@
     document.getElementById('modalBackdrop').classList.add('hidden');
   }
 
-  // --- Save & Reset ---
+  // --- Edit History Workout ---
+  function startEditHistory(dateStr) {
+    const idx = state.history.findIndex(h => h.date === dateStr);
+    if (idx === -1) return;
+    editingHistoryIdx = idx;
+    editingDraft = cloneAsEditableHistory(state.history[idx]);
+    switchTab('workout', true);
+    renderWorkout();
+  }
+
+  function saveEditedHistory() {
+    const tr = t();
+    if (editingHistoryIdx === null || !editingDraft) return;
+    const saved = {
+      date: editingDraft.date,
+      groups: editingDraft.groups.map(g => ({
+        type: g.exercises.length > 1 ? 'superset' : 'single',
+        exercises: g.exercises.map(ex => ({
+          name: ex.name,
+          note: ex.note || '',
+          sets: ex.sets.filter(s => s.done).map(({ weight, reps }) => ({ weight, reps }))
+        })).filter(ex => ex.sets.length > 0)
+      })).filter(g => g.exercises.length > 0)
+    };
+
+    const totalDone = saved.groups.reduce((acc, g) =>
+      acc + g.exercises.reduce((a2, ex) => a2 + ex.sets.length, 0), 0);
+    if (totalDone === 0) {
+      alert(tr.alertNoSetsDone);
+      return;
+    }
+
+    // מעדכן אך ורק את ההיסטוריה (לא נוגע ב-state.current הפעיל)
+    state.history[editingHistoryIdx] = saved;
+    selectedDateStr = saved.date;
+    saveState();
+
+    editingHistoryIdx = null;
+    editingDraft = null;
+    alert(tr.alertHistoryUpdated);
+    switchTab('history');
+  }
+
+  function cancelEditHistory() {
+    editingHistoryIdx = null;
+    editingDraft = null;
+    switchTab('history');
+  }
+
+  // --- Save & Reset Current Workout ---
   function saveWorkout() {
+    const tr = t();
     const totalDone = state.current.groups.reduce((acc, g) =>
       acc + g.exercises.reduce((a2, ex) => a2 + ex.sets.filter(s => s.done).length, 0), 0);
 
     if (totalDone === 0) {
-      alert('לא סימנת אף סט ב-✓. סמן לפחות סט אחד לפני השמירה.');
+      alert(tr.alertNoSetsDone);
       return;
     }
 
@@ -1180,7 +1463,6 @@
         exercises: g.exercises.map(ex => ({
           name: ex.name,
           note: ex.note || '',
-          // רק סטים שסומנו ב-✓ נשמרים בהיסטוריה
           sets: ex.sets.filter(s => s.done).map(({ weight, reps }) => ({ weight, reps }))
         })).filter(ex => ex.sets.length > 0)
       })).filter(g => g.exercises.length > 0)
@@ -1198,11 +1480,11 @@
     saveState();
     renderWorkout();
     renderCalendar();
-    alert('האימון נשמר בהיסטוריה!');
+    alert(tr.alertWorkoutSaved);
   }
 
   function resetToLastWorkout() {
-    if (!confirm('לאפס את האימון הנוכחי ולטעון מחדש מהאימון האחרון?')) return;
+    if (!confirm(t().confirmReset)) return;
     const last = state.history[0] || DEFAULT_TEMPLATE;
     state.current = cloneAsPending(last);
     saveState();
@@ -1210,23 +1492,21 @@
   }
 
   // --- Calendar History ---
-  const MONTH_NAMES = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
-  const DOW_NAMES = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
-
   function changeMonth(delta) {
     calDate.setMonth(calDate.getMonth() + delta);
     renderCalendar();
   }
 
   function renderCalendar() {
+    const tr = t();
     const year = calDate.getFullYear();
     const month = calDate.getMonth();
-    document.getElementById('calTitle').textContent = `${MONTH_NAMES[month]} ${year}`;
+    document.getElementById('calTitle').textContent = `${tr.months[month]} ${year}`;
 
     const grid = document.getElementById('calGrid');
     grid.innerHTML = '';
 
-    DOW_NAMES.forEach(d => {
+    tr.dow.forEach(d => {
       const el = document.createElement('div');
       el.className = 'cal-dow';
       el.textContent = d;
@@ -1266,27 +1546,31 @@
   }
 
   function renderHistoryDetail() {
+    const tr = t();
     const box = document.getElementById('historyDetail');
     const workout = state.history.find(h => h.date === selectedDateStr);
     if (!workout) {
-      box.innerHTML = `<div class="history-detail-card" style="color:var(--muted); text-align:center;">בחר יום מסומן בירוק בלוח השנה לצפייה באימון.</div>`;
+      box.innerHTML = `<div class="history-detail-card" style="color:var(--muted); text-align:center;">${tr.selectCalDay}</div>`;
       return;
     }
 
     let html = `<div class="history-detail-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <strong style="font-size:1.1rem;">אימון ${workout.date}</strong>
-        <button class="t-btn" onclick="copyWorkoutByDate('${workout.date}')">העתק</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+        <strong style="font-size:1.1rem;">${tr.workoutOn} ${workout.date}</strong>
+        <div style="display:flex; gap:6px;">
+          <button class="t-btn" onclick="startEditHistory('${workout.date}')">${tr.edit}</button>
+          <button class="t-btn" onclick="copyWorkoutByDate('${workout.date}')">${tr.copy}</button>
+        </div>
       </div>`;
 
     workout.groups.forEach(g => {
       html += `<div class="hd-group">`;
       g.exercises.forEach(ex => {
         html += `<div class="hd-ex-name">${escapeHtml(ex.name)}</div>`;
-        if (ex.note) html += `<div class="hd-note">הערה: ${escapeHtml(ex.note)}</div>`;
+        if (ex.note) html += `<div class="hd-note">${tr.notePrefix} ${escapeHtml(ex.note)}</div>`;
         html += `<div class="hd-sets">`;
         ex.sets.forEach(s => {
-          html += `<span class="hd-set-chip">${s.weight} ק״ג × ${s.reps}</span>`;
+          html += `<span class="hd-set-chip">${s.weight} ${tr.kg} × ${s.reps}</span>`;
         });
         html += `</div>`;
       });
@@ -1298,7 +1582,8 @@
   }
 
   function formatWorkoutText(w) {
-    let out = `${w.date}\nפול באדי\n`;
+    const tr = t();
+    let out = `${w.date}\n${tr.appTitle.replace(' 💪','')}\n`;
     w.groups.forEach(g => {
       out += '\n';
       g.exercises.forEach(ex => {
@@ -1314,13 +1599,13 @@
     const w = state.history.find(h => h.date === dateStr);
     if (!w) return;
     navigator.clipboard.writeText(formatWorkoutText(w));
-    alert('האימון הועתק!');
+    alert(t().alertCopied);
   }
 
   function copyAllHistory() {
     const all = state.history.map(formatWorkoutText).join('\n----------------\n');
     navigator.clipboard.writeText(all);
-    alert('כל ההיסטוריה הועתקה!');
+    alert(t().alertCopiedAll);
   }
 
   function exportBackup() {
@@ -1331,13 +1616,21 @@
     a.click();
   }
 
-  function switchTab(tab) {
+  function switchTab(tab, keepEditDraft = false) {
+    if (!keepEditDraft && tab === 'history') {
+      editingHistoryIdx = null;
+      editingDraft = null;
+    }
     document.getElementById('tab-workout').classList.toggle('hidden', tab !== 'workout');
     document.getElementById('tab-history').classList.toggle('hidden', tab !== 'history');
     document.querySelectorAll('.tab-btn').forEach((b, idx) => {
       b.classList.toggle('active', (tab === 'workout' && idx === 0) || (tab === 'history' && idx === 1));
     });
-    if (tab === 'history') renderCalendar();
+    if (tab === 'history') {
+      renderCalendar();
+    } else {
+      renderWorkout();
+    }
   }
 
   // --- Timer (Manual Only + Strong Alarm + Background Persistence) ---
@@ -1385,7 +1678,8 @@
 
     if ('Notification' in window && Notification.permission === 'granted') {
       try {
-        new Notification('נגמרה המנוחה!', { body: 'זמן לסט הבא', vibrate: [300, 100, 300] });
+        const tr = t();
+        new Notification(tr.notifTitle, { body: tr.notifBody, vibrate: [300, 100, 300] });
       } catch (e) {}
     }
   }
@@ -1475,7 +1769,7 @@
     }
   });
 
-  renderWorkout();
+  applyLanguage();
   restoreTimerIfRunning();
 </script>
 </body>
