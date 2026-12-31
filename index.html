@@ -14,6 +14,7 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --accent-2: #fb923c;
       --success: #22c55e;
       --danger: #ef4444;
       --warn: #fbbf24;
@@ -105,18 +106,20 @@
       margin-bottom: 14px;
     }
 
-    /* Group Container (Single or Superset) */
+    /* Group Container */
     .group-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
       margin-bottom: 14px;
       overflow: hidden;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+      will-change: transform;
     }
     .group-card.dragging {
-      opacity: 0.85;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+      opacity: 0.95;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
       border-color: var(--accent);
       z-index: 50;
       position: relative;
@@ -125,23 +128,21 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       padding: 12px;
       background: rgba(11, 17, 32, 0.45);
-      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
     }
-    .group-card.collapsed .group-header {
-      border-bottom: none;
-    }
-    .header-left {
+    .group-header-clickable {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       flex: 1;
       min-width: 0;
     }
     .drag-handle {
-      width: 32px;
+      width: 34px;
       height: 36px;
       display: flex;
       flex-direction: column;
@@ -177,12 +178,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
     .icon-btn {
       width: 34px;
       height: 34px;
@@ -196,29 +191,29 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Smooth Collapse Animation */
+    .group-body-wrap {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows 0.24s ease;
+    }
+    .group-card.collapsed .group-body-wrap {
+      grid-template-rows: 0fr;
+    }
+    .group-body-inner {
+      overflow: hidden;
     }
     .group-body {
       padding: 12px;
+      border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 14px;
-    }
-    .group-card.collapsed .group-body {
-      display: none;
+      gap: 10px;
     }
 
-    .exercise-block {
-      background: var(--card-inner);
-      border: 1px solid rgba(51, 65, 85, 0.7);
-      border-radius: 12px;
-      padding: 10px;
-    }
-    .ex-subtitle {
-      font-weight: 700;
-      font-size: 0.95rem;
-      color: var(--accent);
-      margin-bottom: 8px;
-    }
     .prev-note {
       font-size: 0.8rem;
       color: var(--warn);
@@ -226,7 +221,6 @@
       border: 1px solid rgba(251, 191, 36, 0.25);
       border-radius: 8px;
       padding: 6px 10px;
-      margin-bottom: 6px;
     }
     .note-input {
       width: 100%;
@@ -236,8 +230,45 @@
       border-radius: 8px;
       padding: 7px 10px;
       font-size: 0.82rem;
-      margin-bottom: 10px;
     }
+
+    /* Round Cards (Superset) & Single Set Wrapper */
+    .round-card {
+      background: var(--card-inner);
+      border: 1px solid rgba(51, 65, 85, 0.75);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .round-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 2px 2px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .round-ex-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot-0 { background: var(--accent); }
+    .dot-1 { background: var(--accent-2); }
 
     /* Set Rows */
     .set-row {
@@ -249,10 +280,12 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 6px;
-      margin-bottom: 6px;
+    }
+    .set-row.superset-set-row {
+      grid-template-columns: 1fr 1fr 40px;
     }
     .set-row.pending {
-      opacity: 0.5;
+      opacity: 0.48;
     }
     .set-row.done {
       opacity: 1;
@@ -369,7 +402,7 @@
     }
     .add-set-btn {
       width: 100%;
-      margin-top: 6px;
+      margin-top: 2px;
       padding: 8px;
       border-radius: 8px;
       border: 1px dashed var(--accent);
@@ -525,7 +558,9 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      margin-bottom: 8px;
     }
+    .hd-sets:last-child { margin-bottom: 0; }
     .hd-set-chip {
       background: #0f172a;
       border: 1px solid var(--border);
@@ -581,9 +616,19 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .t-btn.selected-preset {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .t-btn.start {
+      border-color: var(--success);
+      color: #86efac;
+      min-width: 58px;
+    }
     .t-btn.danger {
       border-color: var(--danger);
       color: #fca5a5;
+      min-width: 58px;
     }
 
     /* Modal */
@@ -605,10 +650,7 @@
       width: 100%;
       max-width: 400px;
     }
-    .modal h3 {
-      margin: 0 0 12px;
-      font-size: 1.1rem;
-    }
+    .modal h3 { margin: 0 0 12px; font-size: 1.1rem; }
     .modal label {
       display: block;
       font-size: 0.82rem;
@@ -647,7 +689,6 @@
 </header>
 
 <div class="container">
-  <!-- Workout / Edit History Tab -->
   <div id="tab-workout">
     <div id="lastLoadedBar" class="last-loaded-bar">
       <span id="lastLoadedText"></span>
@@ -673,7 +714,6 @@
     </div>
   </div>
 
-  <!-- History Tab -->
   <div id="tab-history" class="hidden">
     <div style="display:flex; gap:8px; margin-bottom:12px;">
       <button class="btn-secondary" style="flex:1" id="btnExportBackup" onclick="exportBackup()"></button>
@@ -697,10 +737,10 @@
 <div class="timer-bar">
   <div class="timer-display" id="timerDisplay">01:00</div>
   <div class="timer-btns">
-    <button class="t-btn" id="btnT60" onclick="startTimer(60)"></button>
-    <button class="t-btn" id="btnT90" onclick="startTimer(90)"></button>
-    <button class="t-btn" id="btnT120" onclick="startTimer(120)"></button>
-    <button class="t-btn danger" id="btnTStop" onclick="stopTimer()"></button>
+    <button class="t-btn selected-preset" id="btnT60" onclick="selectTimerPreset(60)"></button>
+    <button class="t-btn" id="btnT90" onclick="selectTimerPreset(90)"></button>
+    <button class="t-btn" id="btnT120" onclick="selectTimerPreset(120)"></button>
+    <button class="t-btn start" id="btnTimerToggle" onclick="toggleTimer()"></button>
   </div>
 </div>
 
@@ -713,6 +753,7 @@
   // מפתח קבוע לשמירת נתונים - לא ישתנה בעדכונים עתידיים
   const STORAGE_KEY = 'workout_tracker_v2_data';
   const TIMER_END_KEY = 'workout_tracker_timer_end';
+  const TIMER_PRESET_KEY = 'workout_tracker_timer_preset';
   const LANG_KEY = 'workout_tracker_lang';
 
   const I18N = {
@@ -736,12 +777,12 @@
       kg: 'ק״ג',
       prevNotePrefix: 'מהאימון הקודם:',
       notePlaceholder: 'הערה לאימון הזה / יעד לפעם הבאה...',
+      roundLabel: 'סבב',
       addSet: '+ הוסף סט',
-      removeSetTitle: 'הסר סט',
+      addRound: '+ הוסף סבב',
+      removeSetTitle: 'הסר',
       dragTitle: 'גרור לשינוי סדר',
       editTitle: 'ערוך שמות או מחק',
-      collapseTitle: 'מזער',
-      expandTitle: 'פתח',
       editGroupPrefix: 'עריכת',
       superset: 'סופרסט',
       exercise: 'תרגיל',
@@ -773,7 +814,8 @@
       t60: '60ש',
       t90: '90ש',
       t120: '120ש',
-      tStop: 'עצור',
+      tStart: 'Start',
+      tStop: 'Stop',
       notifTitle: 'נגמרה המנוחה!',
       notifBody: 'זמן לסט הבא',
       months: ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'],
@@ -799,12 +841,12 @@
       kg: 'kg',
       prevNotePrefix: 'Previous note:',
       notePlaceholder: 'Note for this workout / next target...',
+      roundLabel: 'Round',
       addSet: '+ Add Set',
-      removeSetTitle: 'Remove set',
+      addRound: '+ Add Round',
+      removeSetTitle: 'Remove',
       dragTitle: 'Drag to reorder',
       editTitle: 'Edit names or delete',
-      collapseTitle: 'Collapse',
-      expandTitle: 'Expand',
       editGroupPrefix: 'Edit',
       superset: 'Superset',
       exercise: 'Exercise',
@@ -836,6 +878,7 @@
       t60: '60s',
       t90: '90s',
       t120: '120s',
+      tStart: 'Start',
       tStop: 'Stop',
       notifTitle: 'Rest is over!',
       notifBody: 'Time for the next set',
@@ -847,47 +890,16 @@
   let currentLang = localStorage.getItem(LANG_KEY) || 'he';
   function t() { return I18N[currentLang] || I18N.he; }
 
-  function applyLanguage() {
-    const tr = t();
-    document.documentElement.lang = currentLang;
-    document.documentElement.dir = tr.dir;
-    document.title = tr.docTitle;
-    document.getElementById('appTitle').textContent = tr.appTitle;
-    document.getElementById('langToggleBtn').textContent = tr.toggleLang;
-    document.getElementById('tabBtnWorkout').textContent = tr.tabWorkout;
-    document.getElementById('tabBtnHistory').textContent = tr.tabHistory;
-    document.getElementById('btnAddSingle').textContent = tr.addSingle;
-    document.getElementById('btnAddSuperset').textContent = tr.addSuperset;
-    document.getElementById('btnSaveWorkout').textContent = tr.saveWorkout;
-    document.getElementById('btnResetWorkout').textContent = tr.resetWorkout;
-    document.getElementById('btnSaveEditHistory').textContent = tr.saveChanges;
-    document.getElementById('btnCancelEditHistory').textContent = tr.cancel;
-    document.getElementById('btnExportBackup').textContent = tr.exportBackup;
-    document.getElementById('btnCopyAll').textContent = tr.copyAll;
-    document.getElementById('btnT60').textContent = tr.t60;
-    document.getElementById('btnT90').textContent = tr.t90;
-    document.getElementById('btnT120').textContent = tr.t120;
-    document.getElementById('btnTStop').textContent = tr.tStop;
-    renderWorkout();
-    renderCalendar();
-  }
-
-  function toggleLang() {
-    currentLang = currentLang === 'he' ? 'en' : 'he';
-    localStorage.setItem(LANG_KEY, currentLang);
-    applyLanguage();
-  }
-
   const DEFAULT_TEMPLATE = {
     date: '30/12/26',
     groups: [
       {
         type: 'superset',
         collapsed: false,
+        note: '',
         exercises: [
           {
             name: 'שכיבות שמיכה עמידת ידיים כשל',
-            note: '',
             sets: [
               { weight: 0, reps: 10 },
               { weight: 0, reps: 10 },
@@ -897,7 +909,6 @@
           },
           {
             name: 'דרגונסקווט בוסו כשל',
-            note: '',
             sets: [
               { weight: 0, reps: 2 },
               { weight: 0, reps: 2 },
@@ -910,10 +921,10 @@
       {
         type: 'superset',
         collapsed: false,
+        note: '',
         exercises: [
           {
             name: 'מתח נייטרלי מקופל',
-            note: '',
             sets: [
               { weight: 0, reps: 10 },
               { weight: 0, reps: 10 },
@@ -923,7 +934,6 @@
           },
           {
             name: 'מקבילים מקופל',
-            note: '',
             sets: [
               { weight: 0, reps: 12 },
               { weight: 0, reps: 12 },
@@ -936,10 +946,10 @@
       {
         type: 'superset',
         collapsed: false,
+        note: 'חתירה: פעם הבאה 25 | לחיצה: פעם הבאה 37.5',
         exercises: [
           {
             name: 'חתירה בהטיית גב',
-            note: 'פעם הבאה 25',
             sets: [
               { weight: 22.5, reps: 5 },
               { weight: 22.5, reps: 5 },
@@ -949,7 +959,6 @@
           },
           {
             name: 'לחיצת חזה בשיפוע',
-            note: 'פעם הבאה 37.5',
             sets: [
               { weight: 35, reps: 5 },
               { weight: 35, reps: 5 },
@@ -962,18 +971,34 @@
     ]
   };
 
+  function combineGroupNotes(g) {
+    if (typeof g.note === 'string' && g.note.trim()) return g.note.trim();
+    const parts = (g.exercises || []).map(ex => ex.note?.trim()).filter(Boolean);
+    return parts.join(' | ');
+  }
+
+  function combineGroupPrevNotes(g) {
+    if (typeof g.prevNote === 'string' && g.prevNote.trim()) return g.prevNote.trim();
+    const parts = (g.exercises || []).map(ex => ex.prevNote?.trim()).filter(Boolean);
+    return parts.join(' | ');
+  }
+
   function normalizeWorkout(w) {
-    if (w.groups) return w;
+    const rawGroups = w.groups || (w.supersets || []).map(ss => ({
+      type: ss.exercises.length > 1 ? 'superset' : 'single',
+      collapsed: false,
+      exercises: ss.exercises
+    }));
     return {
       date: w.date,
-      groups: (w.supersets || []).map(ss => ({
-        type: ss.exercises.length > 1 ? 'superset' : 'single',
-        collapsed: false,
-        exercises: ss.exercises.map(ex => ({
+      groups: rawGroups.map(g => ({
+        type: g.exercises.length > 1 ? 'superset' : 'single',
+        collapsed: !!g.collapsed,
+        prevNote: combineGroupPrevNotes(g),
+        note: combineGroupNotes(g),
+        exercises: g.exercises.map(ex => ({
           name: ex.name,
-          prevNote: ex.prevNote || '',
-          note: ex.note || '',
-          sets: ex.sets.map(s => ({ weight: s.weight, reps: s.reps, done: !!s.done }))
+          sets: (ex.sets || []).map(s => ({ weight: s.weight, reps: s.reps, done: !!s.done }))
         }))
       }))
     };
@@ -986,15 +1011,11 @@
       groups: norm.groups.map(g => ({
         type: g.exercises.length > 1 ? 'superset' : 'single',
         collapsed: false,
+        prevNote: g.note || '',
+        note: '',
         exercises: g.exercises.map(ex => ({
           name: ex.name,
-          prevNote: ex.note || '',
-          note: '',
-          sets: ex.sets.map(s => ({
-            weight: s.weight,
-            reps: s.reps,
-            done: false
-          }))
+          sets: ex.sets.map(s => ({ weight: s.weight, reps: s.reps, done: false }))
         }))
       }))
     };
@@ -1007,15 +1028,11 @@
       groups: norm.groups.map(g => ({
         type: g.exercises.length > 1 ? 'superset' : 'single',
         collapsed: false,
+        prevNote: '',
+        note: g.note || '',
         exercises: g.exercises.map(ex => ({
           name: ex.name,
-          prevNote: '',
-          note: ex.note || '',
-          sets: ex.sets.map(s => ({
-            weight: s.weight,
-            reps: s.reps,
-            done: true
-          }))
+          sets: ex.sets.map(s => ({ weight: s.weight, reps: s.reps, done: true }))
         }))
       }))
     };
@@ -1050,21 +1067,57 @@
   let state = loadState();
   let calDate = new Date();
   let selectedDateStr = state.history[0]?.date || null;
-
-  // Editing history state (null = normal current workout mode)
   let editingHistoryIdx = null;
   let editingDraft = null;
 
-  function activeWorkout() {
-    return editingDraft || state.current;
+  function activeWorkout() { return editingDraft || state.current; }
+  function persistIfCurrent() { if (!editingDraft) saveState(); }
+  function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+  function applyLanguage() {
+    const tr = t();
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = tr.dir;
+    document.title = tr.docTitle;
+    document.getElementById('appTitle').textContent = tr.appTitle;
+    document.getElementById('langToggleBtn').textContent = tr.toggleLang;
+    document.getElementById('tabBtnWorkout').textContent = tr.tabWorkout;
+    document.getElementById('tabBtnHistory').textContent = tr.tabHistory;
+    document.getElementById('btnAddSingle').textContent = tr.addSingle;
+    document.getElementById('btnAddSuperset').textContent = tr.addSuperset;
+    document.getElementById('btnSaveWorkout').textContent = tr.saveWorkout;
+    document.getElementById('btnResetWorkout').textContent = tr.resetWorkout;
+    document.getElementById('btnSaveEditHistory').textContent = tr.saveChanges;
+    document.getElementById('btnCancelEditHistory').textContent = tr.cancel;
+    document.getElementById('btnExportBackup').textContent = tr.exportBackup;
+    document.getElementById('btnCopyAll').textContent = tr.copyAll;
+    document.getElementById('btnT60').textContent = tr.t60;
+    document.getElementById('btnT90').textContent = tr.t90;
+    document.getElementById('btnT120').textContent = tr.t120;
+    updateTimerToggleBtn();
+    renderWorkout();
+    renderCalendar();
   }
 
-  function persistIfCurrent() {
-    if (!editingDraft) saveState();
+  function toggleLang() {
+    currentLang = currentLang === 'he' ? 'en' : 'he';
+    localStorage.setItem(LANG_KEY, currentLang);
+    applyLanguage();
   }
 
-  function saveState() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function getSupersetSequence(group) {
+    const len = Math.max(group.exercises[0].sets.length, group.exercises[1].sets.length);
+    const seq = [];
+    for (let r = 0; r < len; r++) {
+      for (let e = 0; e < 2; e++) {
+        if (group.exercises[e].sets[r]) seq.push({ eIdx: e, sIdx: r });
+      }
+    }
+    return seq;
   }
 
   function renderWorkout() {
@@ -1097,88 +1150,147 @@
         .map(ex => `<div class="group-title-line">${escapeHtml(ex.name)}</div>`)
         .join('');
 
-      const dragHandleHtml = group.collapsed
-        ? `<div class="drag-handle" onpointerdown="startDrag(event, ${gIdx})" title="${tr.dragTitle}"><span></span><span></span></div>`
+      // במצב ממוזער: רק ידית הזזה + שם. במצב פתוח: רק שם + כפתור עריכה.
+      const leftControlHtml = group.collapsed
+        ? `<div class="drag-handle" onpointerdown="startDrag(event, ${gIdx})" onclick="event.stopPropagation()" title="${tr.dragTitle}"><span></span><span></span></div>`
+        : '';
+
+      const rightControlHtml = !group.collapsed
+        ? `<button class="icon-btn" onclick="event.stopPropagation(); openEditModal(${gIdx})" title="${tr.editTitle}">✎</button>`
         : '';
 
       const headerHtml = `
-        <div class="group-header">
-          <div class="header-left">
-            ${dragHandleHtml}
+        <div class="group-header" onclick="toggleCollapse(${gIdx})">
+          <div class="group-header-clickable">
+            ${leftControlHtml}
             <div class="group-titles">${titlesHtml}</div>
           </div>
-          <div class="header-actions">
-            <button class="icon-btn" onclick="openEditModal(${gIdx})" title="${tr.editTitle}">✎</button>
-            <button class="icon-btn" onclick="toggleCollapse(${gIdx})" title="${group.collapsed ? tr.expandTitle : tr.collapseTitle}">${group.collapsed ? '+' : '−'}</button>
-          </div>
+          ${rightControlHtml}
         </div>
       `;
 
-      let bodyHtml = '<div class="group-body">';
-      group.exercises.forEach((ex, eIdx) => {
+      let bodyHtml = '';
+      if (group.prevNote && !isEditing) {
+        bodyHtml += `<div class="prev-note">${tr.prevNotePrefix} ${escapeHtml(group.prevNote)}</div>`;
+      }
+      bodyHtml += `<input class="note-input" placeholder="${tr.notePlaceholder}"
+        value="${escapeHtml(group.note || '')}"
+        onchange="updateGroupNote(${gIdx}, this.value)" />`;
+
+      if (!isSuperset) {
+        const ex = group.exercises[0];
         const firstPendingIdx = ex.sets.findIndex(s => !s.done);
         const lastDoneIdx = ex.sets.map(s => s.done).lastIndexOf(true);
         const allDone = ex.sets.length > 0 && firstPendingIdx === -1;
 
-        let setsHtml = '';
         ex.sets.forEach((set, idx) => {
           const isDone = set.done;
           const isNextToCheck = !isDone && idx === firstPendingIdx;
           const isLastDone = isDone && idx === lastDoneIdx;
           const showCheck = isNextToCheck || isLastDone;
 
-          setsHtml += `
+          bodyHtml += `
             <div class="set-row ${isDone ? 'done' : 'pending'}">
               <div class="set-num">${idx + 1}</div>
               <div class="weight-wrap">
                 <span>${tr.kg}</span>
                 <input class="weight-input" type="number" step="0.5" value="${set.weight}"
                   ${isDone ? '' : 'disabled'}
-                  onchange="updateWeight(${gIdx}, ${eIdx}, ${idx}, this.value)" />
+                  onchange="updateWeight(${gIdx}, 0, ${idx}, this.value)" />
               </div>
               <div class="stepper">
-                <button ${isDone ? '' : 'disabled'} onclick="changeReps(${gIdx}, ${eIdx}, ${idx}, -1)">-</button>
+                <button ${isDone ? '' : 'disabled'} onclick="changeReps(${gIdx}, 0, ${idx}, -1)">-</button>
                 <span>${set.reps}</span>
-                <button ${isDone ? '' : 'disabled'} onclick="changeReps(${gIdx}, ${eIdx}, ${idx}, 1)">+</button>
+                <button ${isDone ? '' : 'disabled'} onclick="changeReps(${gIdx}, 0, ${idx}, 1)">+</button>
               </div>
               <div class="check-slot">
-                ${showCheck ? `<button class="check-btn" onclick="toggleSetDone(${gIdx}, ${eIdx}, ${idx})">✓</button>` : ''}
+                ${showCheck ? `<button class="check-btn" onclick="toggleSetDone(${gIdx}, 0, ${idx})">✓</button>` : ''}
               </div>
               <div class="remove-slot">
-                ${!isDone || isEditing ? `<button class="remove-set-btn" onclick="removeSet(${gIdx}, ${eIdx}, ${idx})" title="${tr.removeSetTitle}">×</button>` : ''}
+                ${!isDone || isEditing ? `<button class="remove-set-btn" onclick="removeSingleSet(${gIdx}, ${idx})" title="${tr.removeSetTitle}">×</button>` : ''}
               </div>
             </div>
           `;
         });
 
         bodyHtml += `
-          <div class="exercise-block">
-            ${isSuperset ? `<div class="ex-subtitle">${escapeHtml(ex.name)}</div>` : ''}
-            ${ex.prevNote && !isEditing ? `<div class="prev-note">${tr.prevNotePrefix} ${escapeHtml(ex.prevNote)}</div>` : ''}
-            <input class="note-input" placeholder="${tr.notePlaceholder}"
-              value="${escapeAttr(ex.note || '')}"
-              onchange="updateNote(${gIdx}, ${eIdx}, this.value)" />
-            ${setsHtml}
-            <button class="add-set-btn" ${allDone || isEditing ? '' : 'disabled'} onclick="addSet(${gIdx}, ${eIdx})">
-              ${tr.addSet}
-            </button>
-          </div>
+          <button class="add-set-btn" ${allDone || isEditing ? '' : 'disabled'} onclick="addSetOrRound(${gIdx})">
+            ${tr.addSet}
+          </button>
         `;
-      });
-      bodyHtml += '</div>';
+      } else {
+        // סופרסט מחולק לסבבים
+        const seq = getSupersetSequence(group);
+        const nextPendingPos = seq.findIndex(item => !group.exercises[item.eIdx].sets[item.sIdx].done);
+        let lastDonePos = -1;
+        for (let p = seq.length - 1; p >= 0; p--) {
+          if (group.exercises[seq[p].eIdx].sets[seq[p].sIdx].done) { lastDonePos = p; break; }
+        }
+        const allDone = seq.length > 0 && nextPendingPos === -1;
+        const roundCount = Math.max(group.exercises[0].sets.length, group.exercises[1].sets.length);
 
-      card.innerHTML = headerHtml + bodyHtml;
+        for (let r = 0; r < roundCount; r++) {
+          const rHasDone = group.exercises.some(ex => ex.sets[r]?.done);
+          bodyHtml += `<div class="round-card">
+            <div class="round-header">
+              <span>${tr.roundLabel} ${r + 1}</span>
+              ${!rHasDone || isEditing ? `<button class="remove-set-btn" onclick="removeRound(${gIdx}, ${r})" title="${tr.removeSetTitle}">×</button>` : ''}
+            </div>`;
+
+          for (let eIdx = 0; eIdx < 2; eIdx++) {
+            const ex = group.exercises[eIdx];
+            const set = ex.sets[r];
+            if (!set) continue;
+            const pos = seq.findIndex(item => item.eIdx === eIdx && item.sIdx === r);
+            const isDone = set.done;
+            const showCheck = (!isDone && pos === nextPendingPos) || (isDone && pos === lastDonePos);
+
+            bodyHtml += `
+              <div>
+                <div class="round-ex-label"><span class="dot dot-${eIdx}"></span>${escapeHtml(ex.name)}</div>
+                <div class="set-row superset-set-row ${isDone ? 'done' : 'pending'}">
+                  <div class="weight-wrap">
+                    <span>${tr.kg}</span>
+                    <input class="weight-input" type="number" step="0.5" value="${set.weight}"
+                      ${isDone ? '' : 'disabled'}
+                      onchange="updateWeight(${gIdx}, ${eIdx}, ${r}, this.value)" />
+                  </div>
+                  <div class="stepper">
+                    <button ${isDone ? '' : 'disabled'} onclick="changeReps(${gIdx}, ${eIdx}, ${r}, -1)">-</button>
+                    <span>${set.reps}</span>
+                    <button ${isDone ? '' : 'disabled'} onclick="changeReps(${gIdx}, ${eIdx}, ${r}, 1)">+</button>
+                  </div>
+                  <div class="check-slot">
+                    ${showCheck ? `<button class="check-btn" onclick="toggleSetDone(${gIdx}, ${eIdx}, ${r})">✓</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+          bodyHtml += `</div>`;
+        }
+
+        bodyHtml += `
+          <button class="add-set-btn" ${allDone || isEditing ? '' : 'disabled'} onclick="addSetOrRound(${gIdx})">
+            ${tr.addRound}
+          </button>
+        `;
+      }
+
+      card.innerHTML = headerHtml + `
+        <div class="group-body-wrap">
+          <div class="group-body-inner">
+            <div class="group-body">${bodyHtml}</div>
+          </div>
+        </div>
+      `;
       container.appendChild(card);
     });
   }
 
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-  }
-  function escapeAttr(s) { return escapeHtml(s); }
-
   function toggleCollapse(gIdx) {
-    activeWorkout().groups[gIdx].collapsed = !activeWorkout().groups[gIdx].collapsed;
+    const group = activeWorkout().groups[gIdx];
+    group.collapsed = !group.collapsed;
     persistIfCurrent();
     renderWorkout();
   }
@@ -1196,8 +1308,8 @@
     renderWorkout();
   }
 
-  function updateNote(gIdx, eIdx, val) {
-    activeWorkout().groups[gIdx].exercises[eIdx].note = val;
+  function updateGroupNote(gIdx, val) {
+    activeWorkout().groups[gIdx].note = val;
     persistIfCurrent();
   }
 
@@ -1208,44 +1320,68 @@
     renderWorkout();
   }
 
-  function removeSet(gIdx, eIdx, idx) {
-    const sets = activeWorkout().groups[gIdx].exercises[eIdx].sets;
+  function removeSingleSet(gIdx, idx) {
+    const sets = activeWorkout().groups[gIdx].exercises[0].sets;
     if (sets[idx].done && !editingDraft) return;
     sets.splice(idx, 1);
     persistIfCurrent();
     renderWorkout();
   }
 
-  function addSet(gIdx, eIdx) {
-    const ex = activeWorkout().groups[gIdx].exercises[eIdx];
-    const allDone = ex.sets.length > 0 && ex.sets.every(s => s.done);
-    if (!allDone && !editingDraft) return;
-    const last = ex.sets[ex.sets.length - 1] || { weight: 0, reps: 10 };
-    ex.sets.push({ weight: last.weight, reps: last.reps, done: true });
+  function removeRound(gIdx, rIdx) {
+    const group = activeWorkout().groups[gIdx];
+    const hasDone = group.exercises.some(ex => ex.sets[rIdx]?.done);
+    if (hasDone && !editingDraft) return;
+    group.exercises.forEach(ex => { if (ex.sets[rIdx]) ex.sets.splice(rIdx, 1); });
     persistIfCurrent();
     renderWorkout();
   }
 
-  // --- Drag & Drop (Pointer Events) ---
+  function addSetOrRound(gIdx) {
+    const group = activeWorkout().groups[gIdx];
+    const allDone = group.exercises.every(ex => ex.sets.length > 0 && ex.sets.every(s => s.done));
+    if (!allDone && !editingDraft) return;
+    group.exercises.forEach(ex => {
+      const last = ex.sets[ex.sets.length - 1] || { weight: 0, reps: 10 };
+      ex.sets.push({ weight: last.weight, reps: last.reps, done: true });
+    });
+    persistIfCurrent();
+    renderWorkout();
+  }
+
+  // --- Smooth Drag & Drop (FLIP Transform without breaking DOM mid-drag) ---
   let dragState = null;
 
   function startDrag(e, gIdx) {
     e.preventDefault();
+    e.stopPropagation();
+
     const w = activeWorkout();
-    w.groups.forEach(g => g.collapsed = true);
-    persistIfCurrent();
-    renderWorkout();
+    const hadOpen = w.groups.some(g => !g.collapsed);
+    if (hadOpen) {
+      w.groups.forEach(g => g.collapsed = true);
+      persistIfCurrent();
+      renderWorkout();
+    }
 
     const container = document.getElementById('workoutList');
     const cards = Array.from(container.children);
     const draggedEl = cards[gIdx];
     if (!draggedEl) return;
 
+    const rects = cards.map(c => c.getBoundingClientRect());
+    const itemHeights = rects.map(r => r.height);
+    const gap = cards.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 14;
+
     draggedEl.classList.add('dragging');
     dragState = {
       fromIdx: gIdx,
-      currentIdx: gIdx,
+      toIdx: gIdx,
       startY: e.clientY,
+      cards,
+      rects,
+      itemHeights,
+      gap,
       draggedEl
     };
 
@@ -1256,48 +1392,63 @@
 
   function onDragMove(e) {
     if (!dragState) return;
-    const dy = e.clientY - dragState.startY;
-    dragState.draggedEl.style.transform = `translateY(${dy}px)`;
+    const { fromIdx, startY, cards, rects, itemHeights, gap, draggedEl } = dragState;
+    const dy = e.clientY - startY;
+    draggedEl.style.transform = `translateY(${dy}px)`;
 
-    const container = document.getElementById('workoutList');
-    const cards = Array.from(container.children);
-    const draggedRect = dragState.draggedEl.getBoundingClientRect();
-    const draggedCenterY = draggedRect.top + draggedRect.height / 2;
-    const w = activeWorkout();
+    const draggedCenter = rects[fromIdx].top + itemHeights[fromIdx] / 2 + dy;
+    let newToIdx = fromIdx;
 
-    for (let i = 0; i < cards.length; i++) {
-      if (i === dragState.currentIdx) continue;
-      const rect = cards[i].getBoundingClientRect();
-      const centerY = rect.top + rect.height / 2;
-      if ((i < dragState.currentIdx && draggedCenterY < centerY) ||
-          (i > dragState.currentIdx && draggedCenterY > centerY)) {
-        const [moved] = w.groups.splice(dragState.currentIdx, 1);
-        w.groups.splice(i, 0, moved);
-        dragState.currentIdx = i;
-        dragState.startY = e.clientY;
-        dragState.draggedEl.style.transform = '';
-        renderWorkout();
-        const newCards = Array.from(document.getElementById('workoutList').children);
-        dragState.draggedEl = newCards[i];
-        dragState.draggedEl.classList.add('dragging');
-        break;
+    if (dy > 0) {
+      for (let i = fromIdx + 1; i < cards.length; i++) {
+        const mid = rects[i].top + itemHeights[i] / 2;
+        if (draggedCenter > mid) newToIdx = i;
+      }
+    } else if (dy < 0) {
+      for (let i = fromIdx - 1; i >= 0; i--) {
+        const mid = rects[i].top + itemHeights[i] / 2;
+        if (draggedCenter < mid) newToIdx = i;
       }
     }
+
+    dragState.toIdx = newToIdx;
+    const shift = itemHeights[fromIdx] + gap;
+
+    cards.forEach((c, i) => {
+      if (i === fromIdx) return;
+      if (fromIdx < newToIdx && i > fromIdx && i <= newToIdx) {
+        c.style.transform = `translateY(-${shift}px)`;
+      } else if (fromIdx > newToIdx && i >= newToIdx && i < fromIdx) {
+        c.style.transform = `translateY(${shift}px)`;
+      } else {
+        c.style.transform = '';
+      }
+    });
   }
 
   function onDragEnd() {
     if (!dragState) return;
-    dragState.draggedEl.style.transform = '';
-    dragState.draggedEl.classList.remove('dragging');
+    const { fromIdx, toIdx, cards } = dragState;
     window.removeEventListener('pointermove', onDragMove);
     window.removeEventListener('pointerup', onDragEnd);
     window.removeEventListener('pointercancel', onDragEnd);
+
+    cards.forEach(c => {
+      c.style.transform = '';
+      c.classList.remove('dragging');
+    });
+
+    if (fromIdx !== toIdx) {
+      const w = activeWorkout();
+      const [moved] = w.groups.splice(fromIdx, 1);
+      w.groups.splice(toIdx, 0, moved);
+      persistIfCurrent();
+    }
     dragState = null;
-    persistIfCurrent();
     renderWorkout();
   }
 
-  // --- Modals (Edit / Add Group) ---
+  // --- Modals ---
   function openEditModal(gIdx) {
     const tr = t();
     const group = activeWorkout().groups[gIdx];
@@ -1306,7 +1457,7 @@
     group.exercises.forEach((ex, idx) => {
       inputsHtml += `
         <label>${isSuperset ? `${tr.exNum} ${idx + 1}` : tr.exName}</label>
-        <input id="editExName_${idx}" value="${escapeAttr(ex.name)}" />
+        <input id="editExName_${idx}" value="${escapeHtml(ex.name)}" />
       `;
     });
 
@@ -1366,25 +1517,17 @@
     const tr = t();
     const name1 = document.getElementById('newEx1').value.trim();
     if (!name1) return alert(tr.alertNeedEx1);
-    const exercises = [{
-      name: name1,
-      prevNote: '',
-      note: '',
-      sets: [{ weight: 0, reps: 10, done: true }]
-    }];
+    const exercises = [{ name: name1, sets: [{ weight: 0, reps: 10, done: true }] }];
     if (type === 'superset') {
       const name2 = document.getElementById('newEx2').value.trim();
       if (!name2) return alert(tr.alertNeedEx2);
-      exercises.push({
-        name: name2,
-        prevNote: '',
-        note: '',
-        sets: [{ weight: 0, reps: 10, done: true }]
-      });
+      exercises.push({ name: name2, sets: [{ weight: 0, reps: 10, done: true }] });
     }
     activeWorkout().groups.push({
       type,
       collapsed: false,
+      prevNote: '',
+      note: '',
       exercises
     });
     persistIfCurrent();
@@ -1396,7 +1539,7 @@
     document.getElementById('modalBackdrop').classList.add('hidden');
   }
 
-  // --- Edit History Workout ---
+  // --- Edit History ---
   function startEditHistory(dateStr) {
     const idx = state.history.findIndex(h => h.date === dateStr);
     if (idx === -1) return;
@@ -1413,9 +1556,9 @@
       date: editingDraft.date,
       groups: editingDraft.groups.map(g => ({
         type: g.exercises.length > 1 ? 'superset' : 'single',
+        note: g.note || '',
         exercises: g.exercises.map(ex => ({
           name: ex.name,
-          note: ex.note || '',
           sets: ex.sets.filter(s => s.done).map(({ weight, reps }) => ({ weight, reps }))
         })).filter(ex => ex.sets.length > 0)
       })).filter(g => g.exercises.length > 0)
@@ -1423,12 +1566,8 @@
 
     const totalDone = saved.groups.reduce((acc, g) =>
       acc + g.exercises.reduce((a2, ex) => a2 + ex.sets.length, 0), 0);
-    if (totalDone === 0) {
-      alert(tr.alertNoSetsDone);
-      return;
-    }
+    if (totalDone === 0) return alert(tr.alertNoSetsDone);
 
-    // מעדכן אך ורק את ההיסטוריה (לא נוגע ב-state.current הפעיל)
     state.history[editingHistoryIdx] = saved;
     selectedDateStr = saved.date;
     saveState();
@@ -1445,35 +1584,28 @@
     switchTab('history');
   }
 
-  // --- Save & Reset Current Workout ---
+  // --- Save & Reset ---
   function saveWorkout() {
     const tr = t();
     const totalDone = state.current.groups.reduce((acc, g) =>
       acc + g.exercises.reduce((a2, ex) => a2 + ex.sets.filter(s => s.done).length, 0), 0);
-
-    if (totalDone === 0) {
-      alert(tr.alertNoSetsDone);
-      return;
-    }
+    if (totalDone === 0) return alert(tr.alertNoSetsDone);
 
     const saved = {
       date: getTodayStr(),
       groups: state.current.groups.map(g => ({
         type: g.exercises.length > 1 ? 'superset' : 'single',
+        note: g.note || '',
         exercises: g.exercises.map(ex => ({
           name: ex.name,
-          note: ex.note || '',
           sets: ex.sets.filter(s => s.done).map(({ weight, reps }) => ({ weight, reps }))
         })).filter(ex => ex.sets.length > 0)
       })).filter(g => g.exercises.length > 0)
     };
 
     const existingIdx = state.history.findIndex(h => h.date === saved.date);
-    if (existingIdx !== -1) {
-      state.history[existingIdx] = saved;
-    } else {
-      state.history.unshift(saved);
-    }
+    if (existingIdx !== -1) state.history[existingIdx] = saved;
+    else state.history.unshift(saved);
 
     selectedDateStr = saved.date;
     state.current = cloneAsPending(saved);
@@ -1565,10 +1697,9 @@
 
     workout.groups.forEach(g => {
       html += `<div class="hd-group">`;
+      if (g.note) html += `<div class="hd-note">${tr.notePrefix} ${escapeHtml(g.note)}</div>`;
       g.exercises.forEach(ex => {
-        html += `<div class="hd-ex-name">${escapeHtml(ex.name)}</div>`;
-        if (ex.note) html += `<div class="hd-note">${tr.notePrefix} ${escapeHtml(ex.note)}</div>`;
-        html += `<div class="hd-sets">`;
+        html += `<div class="hd-ex-name">${escapeHtml(ex.name)}</div><div class="hd-sets">`;
         ex.sets.forEach(s => {
           html += `<span class="hd-set-chip">${s.weight} ${tr.kg} × ${s.reps}</span>`;
         });
@@ -1586,9 +1717,9 @@
     let out = `${w.date}\n${tr.appTitle.replace(' 💪','')}\n`;
     w.groups.forEach(g => {
       out += '\n';
+      if (g.note) out += `*${g.note}\n`;
       g.exercises.forEach(ex => {
         out += `${ex.name}\n`;
-        if (ex.note) out += `*${ex.note}\n`;
         ex.sets.forEach(s => out += `${s.weight}*${s.reps}\n`);
       });
     });
@@ -1626,18 +1757,54 @@
     document.querySelectorAll('.tab-btn').forEach((b, idx) => {
       b.classList.toggle('active', (tab === 'workout' && idx === 0) || (tab === 'history' && idx === 1));
     });
-    if (tab === 'history') {
-      renderCalendar();
-    } else {
-      renderWorkout();
-    }
+    if (tab === 'history') renderCalendar();
+    else renderWorkout();
   }
 
-  // --- Timer (Manual Only + Strong Alarm + Background Persistence) ---
+  // --- Timer (Preset selector + Start/Stop toggle) ---
+  let timerPresetSec = parseInt(localStorage.getItem(TIMER_PRESET_KEY) || '60', 10);
   let timerEndTime = null;
   let timerInterval = null;
   let wakeLock = null;
   let audioCtx = null;
+
+  function isTimerRunning() { return timerEndTime !== null; }
+
+  function updatePresetButtons() {
+    [60, 90, 120].forEach(sec => {
+      const btn = document.getElementById(`btnT${sec}`);
+      if (btn) btn.classList.toggle('selected-preset', timerPresetSec === sec);
+    });
+  }
+
+  function updateTimerToggleBtn() {
+    const btn = document.getElementById('btnTimerToggle');
+    const tr = t();
+    if (isTimerRunning()) {
+      btn.textContent = tr.tStop;
+      btn.classList.remove('start');
+      btn.classList.add('danger');
+    } else {
+      btn.textContent = tr.tStart;
+      btn.classList.remove('danger');
+      btn.classList.add('start');
+    }
+  }
+
+  function selectTimerPreset(seconds) {
+    timerPresetSec = seconds;
+    localStorage.setItem(TIMER_PRESET_KEY, String(seconds));
+    updatePresetButtons();
+    if (!isTimerRunning()) {
+      document.getElementById('timerDisplay').classList.remove('ringing');
+      updateTimerUI(seconds);
+    }
+  }
+
+  function toggleTimer() {
+    if (isTimerRunning()) stopTimer();
+    else startTimer(timerPresetSec);
+  }
 
   async function requestWakeLock() {
     try {
@@ -1659,8 +1826,7 @@
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
-      const times = [0, 0.25, 0.5];
-      times.forEach(delay => {
+      [0, 0.25, 0.5].forEach(delay => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'sawtooth';
@@ -1703,6 +1869,7 @@
         localStorage.removeItem(TIMER_END_KEY);
         updateTimerUI(0);
         document.getElementById('timerDisplay').classList.add('ringing');
+        updateTimerToggleBtn();
         playAlarm();
         releaseWakeLock();
       } else {
@@ -1723,6 +1890,7 @@
     localStorage.setItem(TIMER_END_KEY, String(timerEndTime));
     document.getElementById('timerDisplay').classList.remove('ringing');
     updateTimerUI(seconds);
+    updateTimerToggleBtn();
     runTimerLoop();
   }
 
@@ -1734,23 +1902,31 @@
     timerEndTime = null;
     localStorage.removeItem(TIMER_END_KEY);
     document.getElementById('timerDisplay').classList.remove('ringing');
-    updateTimerUI(60);
+    updateTimerUI(timerPresetSec);
+    updateTimerToggleBtn();
     releaseWakeLock();
   }
 
   function restoreTimerIfRunning() {
     const savedEnd = localStorage.getItem(TIMER_END_KEY);
-    if (!savedEnd) return;
+    updatePresetButtons();
+    if (!savedEnd) {
+      updateTimerUI(timerPresetSec);
+      updateTimerToggleBtn();
+      return;
+    }
     const end = parseInt(savedEnd, 10);
     const rem = Math.ceil((end - Date.now()) / 1000);
     if (rem > 0) {
       timerEndTime = end;
       updateTimerUI(rem);
+      updateTimerToggleBtn();
       runTimerLoop();
     } else {
       localStorage.removeItem(TIMER_END_KEY);
       updateTimerUI(0);
       document.getElementById('timerDisplay').classList.add('ringing');
+      updateTimerToggleBtn();
       playAlarm();
     }
   }
