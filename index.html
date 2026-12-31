@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>מעקב אימונים - Full Body</title>
+  <title>Workout Tracker</title>
   <meta name="theme-color" content="#0f172a" />
   <style>
     :root {
@@ -42,8 +42,13 @@
       align-items: center;
       gap: 10px;
     }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
     h1 { margin: 0; font-size: 1.25rem; }
-    .lang-btn {
+    .lang-btn, .sync-btn {
       background: var(--card);
       border: 1px solid var(--border);
       color: var(--accent);
@@ -52,7 +57,20 @@
       font-size: 0.82rem;
       font-weight: 700;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+    .sync-dot.synced { background: var(--success); }
+    .sync-dot.syncing { background: var(--warn); animation: pulse 0.8s infinite; }
+    .sync-dot.error { background: var(--danger); }
     .tabs {
       display: flex;
       gap: 8px;
@@ -121,6 +139,11 @@
       opacity: 0.95;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
       border-color: var(--accent);
+      z-index: 50;
+      position: relative;
+    }
+    .group-card.settling {
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease;
       z-index: 50;
       position: relative;
     }
@@ -198,13 +221,16 @@
     .group-body-wrap {
       display: grid;
       grid-template-rows: 1fr;
-      transition: grid-template-rows 0.24s ease;
+      transition: grid-template-rows 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.16s ease;
+      opacity: 1;
     }
     .group-card.collapsed .group-body-wrap {
       grid-template-rows: 0fr;
+      opacity: 0;
     }
     .group-body-inner {
       overflow: hidden;
+      min-height: 0;
     }
     .group-body {
       padding: 12px;
@@ -649,6 +675,8 @@
       padding: 18px;
       width: 100%;
       max-width: 400px;
+      max-height: 90vh;
+      overflow-y: auto;
     }
     .modal h3 { margin: 0 0 12px; font-size: 1.1rem; }
     .modal label {
@@ -664,13 +692,31 @@
       color: var(--text);
       border-radius: 10px;
       padding: 10px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       margin-bottom: 12px;
     }
     .modal-actions {
       display: flex;
       gap: 8px;
       margin-top: 8px;
+    }
+    .sync-status-msg {
+      font-size: 0.82rem;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-bottom: 12px;
+      word-break: break-word;
+    }
+    .sync-status-msg.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
+    .sync-status-msg.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+    .sync-help {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin: -6px 0 12px;
     }
     .hidden { display: none !important; }
   </style>
@@ -679,8 +725,14 @@
 
 <header>
   <div class="header-top">
-    <h1 id="appTitle">פול באדי 💪</h1>
-    <button class="lang-btn" id="langToggleBtn" onclick="toggleLang()">EN</button>
+    <h1 id="appTitle">Workout Tracker</h1>
+    <div class="header-actions">
+      <button class="sync-btn" id="syncOpenBtn" onclick="openSyncModal()">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncBtnLabel">☁️</span>
+      </button>
+      <button class="lang-btn" id="langToggleBtn" onclick="toggleLang()">EN</button>
+    </div>
   </div>
   <div class="tabs">
     <button class="tab-btn active" id="tabBtnWorkout" onclick="switchTab('workout')">אימון נוכחי</button>
@@ -744,23 +796,26 @@
   </div>
 </div>
 
-<!-- Edit / Add Modal -->
+<!-- Edit / Add / Sync Modal -->
 <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
   <div class="modal" id="modalContent"></div>
 </div>
 
 <script>
-  // מפתח קבוע לשמירת נתונים - לא ישתנה בעדכונים עתידיים
+  // מפתחות קבועים לשמירת נתונים מקומיים
   const STORAGE_KEY = 'workout_tracker_v2_data';
   const TIMER_END_KEY = 'workout_tracker_timer_end';
   const TIMER_PRESET_KEY = 'workout_tracker_timer_preset';
   const LANG_KEY = 'workout_tracker_lang';
+  const GH_TOKEN_KEY = 'workout_tracker_gh_token';
+  const GH_GIST_ID_KEY = 'workout_tracker_gh_gist_id';
+  const GIST_FILENAME = 'workout-data.json';
 
   const I18N = {
     he: {
       dir: 'rtl',
-      appTitle: 'פול באדי 💪',
-      docTitle: 'מעקב אימונים - Full Body',
+      appTitle: 'Workout Tracker',
+      docTitle: 'Workout Tracker',
       toggleLang: 'EN',
       tabWorkout: 'אימון נוכחי',
       tabHistory: 'היסטוריה',
@@ -819,12 +874,34 @@
       notifTitle: 'נגמרה המנוחה!',
       notifBody: 'זמן לסט הבא',
       months: ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'],
-      dow: ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳']
+      dow: ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'],
+      syncTitle: 'סנכרון ענן (GitHub Gist)',
+      syncTokenLabel: 'GitHub Personal Access Token (הרשאת gist)',
+      syncTokenPlaceholder: 'ghp_...',
+      syncGistLabel: 'Gist ID או קישור מלא (השאר ריק ליצירת חדש)',
+      syncGistPlaceholder: 'למשל a1b2c3d4... או https://gist.github.com/...',
+      syncHelp: 'הנתונים נשמרים מקומית במכשיר ומוגבים אוטומטית ב־Gist פרטי. הטוקן נשמר רק בדפדפן הזה.',
+      syncCreateGist: 'צור Gist פרטי חדש ושמור',
+      syncSaveCreds: 'שמור הגדרות',
+      syncPull: 'טען מהענן',
+      syncPush: 'שמור לענן עכשיו',
+      syncDisconnect: 'נתק סנכרון ענן',
+      syncConfirmDisconnect: 'לנתק את הסנכרון לענן מהמכשיר הזה? הנתונים המקומיים וה־Gist לא יימחקו.',
+      syncNotConnected: 'לא מחובר לענן (שמירה מקומית בלבד).',
+      syncConnected: 'מחובר לענן',
+      syncLast: 'סונכרן לאחרונה:',
+      syncInProgress: 'מסנכרן...',
+      syncCreatedOk: 'נוצר Gist פרטי חדש והנתונים הועלו!',
+      syncPushOk: 'הנתונים נשמרו בענן בהצלחה!',
+      syncPullOk: 'הנתונים נטענו מהענן בהצלחה!',
+      syncNeedToken: 'יש להזין קודם GitHub Token.',
+      syncNeedGist: 'יש להזין Gist ID או ללחוץ על "צור Gist פרטי חדש".',
+      syncErrorPrefix: 'שגיאת סנכרון:'
     },
     en: {
       dir: 'ltr',
-      appTitle: 'Full Body 💪',
-      docTitle: 'Workout Tracker - Full Body',
+      appTitle: 'Workout Tracker',
+      docTitle: 'Workout Tracker',
       toggleLang: 'עב',
       tabWorkout: 'Current Workout',
       tabHistory: 'History',
@@ -883,7 +960,29 @@
       notifTitle: 'Rest is over!',
       notifBody: 'Time for the next set',
       months: ['January','February','March','April','May','June','July','August','September','October','November','December'],
-      dow: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+      dow: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+      syncTitle: 'Cloud Sync (GitHub Gist)',
+      syncTokenLabel: 'GitHub Personal Access Token (gist scope)',
+      syncTokenPlaceholder: 'ghp_...',
+      syncGistLabel: 'Gist ID or full URL (leave empty to create new)',
+      syncGistPlaceholder: 'e.g. a1b2c3d4... or https://gist.github.com/...',
+      syncHelp: 'Data stays saved locally and auto-syncs to a private Gist. Your token is stored only in this browser.',
+      syncCreateGist: 'Create New Private Gist & Sync',
+      syncSaveCreds: 'Save Settings',
+      syncPull: 'Pull from Cloud',
+      syncPush: 'Push to Cloud Now',
+      syncDisconnect: 'Disconnect Cloud Sync',
+      syncConfirmDisconnect: 'Disconnect cloud sync on this device? Local data and the Gist will not be deleted.',
+      syncNotConnected: 'Not connected to cloud (local storage only).',
+      syncConnected: 'Connected to cloud',
+      syncLast: 'Last synced:',
+      syncInProgress: 'Syncing...',
+      syncCreatedOk: 'New private Gist created and data uploaded!',
+      syncPushOk: 'Data pushed to cloud successfully!',
+      syncPullOk: 'Data pulled from cloud successfully!',
+      syncNeedToken: 'Please enter a GitHub Token first.',
+      syncNeedGist: 'Please enter a Gist ID or click "Create New Private Gist & Sync".',
+      syncErrorPrefix: 'Sync error:'
     }
   };
 
@@ -1054,13 +1153,15 @@
         if (parsed.history && parsed.current) {
           parsed.history = parsed.history.map(normalizeWorkout);
           parsed.current = normalizeWorkout(parsed.current);
+          parsed.updatedAt = parsed.updatedAt || 0;
           return parsed;
         }
       } catch (e) {}
     }
     return {
       history: [normalizeWorkout(DEFAULT_TEMPLATE)],
-      current: cloneAsPending(DEFAULT_TEMPLATE)
+      current: cloneAsPending(DEFAULT_TEMPLATE),
+      updatedAt: 0
     };
   }
 
@@ -1070,9 +1171,305 @@
   let editingHistoryIdx = null;
   let editingDraft = null;
 
+  // --- Cloud Sync (GitHub Gist) ---
+  let syncStatus = 'idle'; // idle | syncing | synced | error
+  let syncLastTime = '';
+  let syncLastError = '';
+  let syncPushTimer = null;
+
+  function getGhToken() { return (localStorage.getItem(GH_TOKEN_KEY) || '').trim(); }
+  function getGhGistId() { return (localStorage.getItem(GH_GIST_ID_KEY) || '').trim(); }
+  function isCloudConfigured() { return !!(getGhToken() && getGhGistId()); }
+
+  function extractGistId(input) {
+    const clean = (input || '').trim();
+    if (!clean) return '';
+    const match = clean.match(/([a-f0-9]{20,})/i);
+    if (match) return match[1];
+    const parts = clean.replace(/\/+$/, '').split('/');
+    return parts[parts.length - 1] || clean;
+  }
+
+  function updateSyncDot() {
+    const dot = document.getElementById('syncDot');
+    if (!dot) return;
+    dot.className = 'sync-dot';
+    if (!isCloudConfigured()) return;
+    if (syncStatus === 'syncing') dot.classList.add('syncing');
+    else if (syncStatus === 'error') dot.classList.add('error');
+    else if (syncStatus === 'synced') dot.classList.add('synced');
+  }
+
+  function formatTimeNow() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function setSyncModalStatus(msg, type = '') {
+    const el = document.getElementById('syncModalStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'sync-status-msg' + (type ? ` ${type}` : '');
+  }
+
+  function scheduleCloudPush() {
+    if (!isCloudConfigured()) return;
+    if (syncPushTimer) clearTimeout(syncPushTimer);
+    syncPushTimer = setTimeout(() => {
+      pushToCloud(true);
+    }, 1500);
+  }
+
+  async function pushToCloud(silent = false) {
+    const tr = t();
+    const token = getGhToken();
+    const gistId = getGhGistId();
+    if (!token || !gistId) {
+      if (!silent) setSyncModalStatus(tr.syncNeedGist, 'err');
+      return false;
+    }
+
+    syncStatus = 'syncing';
+    syncLastError = '';
+    updateSyncDot();
+    if (!silent) setSyncModalStatus(tr.syncInProgress);
+
+    try {
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          files: {
+            [GIST_FILENAME]: {
+              content: JSON.stringify(state, null, 2)
+            }
+          }
+        })
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 120)}`);
+      }
+      syncStatus = 'synced';
+      syncLastTime = formatTimeNow();
+      updateSyncDot();
+      if (!silent) setSyncModalStatus(`${tr.syncPushOk} (${syncLastTime})`, 'ok');
+      return true;
+    } catch (e) {
+      syncStatus = 'error';
+      syncLastError = e.message || String(e);
+      updateSyncDot();
+      if (!silent) setSyncModalStatus(`${tr.syncErrorPrefix} ${syncLastError}`, 'err');
+      return false;
+    }
+  }
+
+  async function pullFromCloud(silent = false, onlyIfNewer = false) {
+    const tr = t();
+    const token = getGhToken();
+    const gistId = getGhGistId();
+    if (!token || !gistId) {
+      if (!silent) setSyncModalStatus(tr.syncNeedGist, 'err');
+      return false;
+    }
+
+    syncStatus = 'syncing';
+    syncLastError = '';
+    updateSyncDot();
+    if (!silent) setSyncModalStatus(tr.syncInProgress);
+
+    try {
+      const res = await fetch(`https://api.github.com/gists/${gistId}?_=${Date.now()}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json'
+        }
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 120)}`);
+      }
+      const data = await res.json();
+      const files = data.files || {};
+      const fileObj = files[GIST_FILENAME] || Object.values(files)[0];
+      if (!fileObj || !fileObj.content) {
+        throw new Error('Gist file is empty');
+      }
+      const remote = JSON.parse(fileObj.content);
+      if (remote && remote.history && remote.current) {
+        const remoteTs = remote.updatedAt || 0;
+        const localTs = state.updatedAt || 0;
+        if (!onlyIfNewer || remoteTs > localTs) {
+          state = {
+            history: remote.history.map(normalizeWorkout),
+            current: normalizeWorkout(remote.current),
+            updatedAt: remoteTs
+          };
+          selectedDateStr = state.history[0]?.date || null;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderWorkout();
+          renderCalendar();
+        }
+      }
+      syncStatus = 'synced';
+      syncLastTime = formatTimeNow();
+      updateSyncDot();
+      if (!silent) setSyncModalStatus(`${tr.syncPullOk} (${syncLastTime})`, 'ok');
+      return true;
+    } catch (e) {
+      syncStatus = 'error';
+      syncLastError = e.message || String(e);
+      updateSyncDot();
+      if (!silent) setSyncModalStatus(`${tr.syncErrorPrefix} ${syncLastError}`, 'err');
+      return false;
+    }
+  }
+
+  async function createNewGistAndSync() {
+    const tr = t();
+    const tokenInput = document.getElementById('syncTokenInput');
+    const token = (tokenInput ? tokenInput.value : '').trim();
+    if (!token) {
+      setSyncModalStatus(tr.syncNeedToken, 'err');
+      return;
+    }
+
+    syncStatus = 'syncing';
+    updateSyncDot();
+    setSyncModalStatus(tr.syncInProgress);
+
+    try {
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+      const res = await fetch('https://api.github.com/gists', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          description: 'Workout Tracker Sync Data',
+          public: false,
+          files: {
+            [GIST_FILENAME]: {
+              content: JSON.stringify(state, null, 2)
+            }
+          }
+        })
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 120)}`);
+      }
+      const created = await res.json();
+      localStorage.setItem(GH_TOKEN_KEY, token);
+      localStorage.setItem(GH_GIST_ID_KEY, created.id);
+      const gistInput = document.getElementById('syncGistInput');
+      if (gistInput) gistInput.value = created.id;
+
+      syncStatus = 'synced';
+      syncLastTime = formatTimeNow();
+      updateSyncDot();
+      setSyncModalStatus(`${tr.syncCreatedOk} (ID: ${created.id})`, 'ok');
+    } catch (e) {
+      syncStatus = 'error';
+      syncLastError = e.message || String(e);
+      updateSyncDot();
+      setSyncModalStatus(`${tr.syncErrorPrefix} ${syncLastError}`, 'err');
+    }
+  }
+
+  function saveSyncSettings() {
+    const tr = t();
+    const token = (document.getElementById('syncTokenInput').value || '').trim();
+    const gistRaw = (document.getElementById('syncGistInput').value || '').trim();
+    const gistId = extractGistId(gistRaw);
+
+    if (!token) {
+      setSyncModalStatus(tr.syncNeedToken, 'err');
+      return;
+    }
+    if (!gistId) {
+      setSyncModalStatus(tr.syncNeedGist, 'err');
+      return;
+    }
+    localStorage.setItem(GH_TOKEN_KEY, token);
+    localStorage.setItem(GH_GIST_ID_KEY, gistId);
+    document.getElementById('syncGistInput').value = gistId;
+    updateSyncDot();
+    setSyncModalStatus(`${tr.syncConnected} (ID: ${gistId})`, 'ok');
+  }
+
+  function disconnectSync() {
+    const tr = t();
+    if (!confirm(tr.syncConfirmDisconnect)) return;
+    localStorage.removeItem(GH_TOKEN_KEY);
+    localStorage.removeItem(GH_GIST_ID_KEY);
+    syncStatus = 'idle';
+    syncLastTime = '';
+    syncLastError = '';
+    updateSyncDot();
+    openSyncModal();
+  }
+
+  function openSyncModal() {
+    const tr = t();
+    const token = getGhToken();
+    const gistId = getGhGistId();
+    const connected = !!(token && gistId);
+    let statusText = tr.syncNotConnected;
+    let statusClass = '';
+    if (connected) {
+      if (syncStatus === 'error') {
+        statusText = `${tr.syncErrorPrefix} ${syncLastError}`;
+        statusClass = 'err';
+      } else {
+        statusText = `${tr.syncConnected} (ID: ${gistId})` + (syncLastTime ? ` • ${tr.syncLast} ${syncLastTime}` : '');
+        statusClass = 'ok';
+      }
+    }
+
+    document.getElementById('modalContent').innerHTML = `
+      <h3>${tr.syncTitle}</h3>
+      <div id="syncModalStatus" class="sync-status-msg ${statusClass}">${escapeHtml(statusText)}</div>
+      <div class="sync-help">${tr.syncHelp}</div>
+      <label>${tr.syncTokenLabel}</label>
+      <input id="syncTokenInput" type="password" placeholder="${tr.syncTokenPlaceholder}" value="${escapeHtml(token)}" />
+      <label>${tr.syncGistLabel}</label>
+      <input id="syncGistInput" placeholder="${tr.syncGistPlaceholder}" value="${escapeHtml(gistId)}" />
+      <div class="modal-actions" style="flex-direction:column;">
+        <button class="btn-primary" style="padding:10px;" onclick="saveSyncSettings()">${tr.syncSaveCreds}</button>
+        <button class="btn-secondary" style="padding:10px;" onclick="createNewGistAndSync()">${tr.syncCreateGist}</button>
+      </div>
+      ${connected ? `
+        <div class="modal-actions" style="margin-top:10px;">
+          <button class="btn-secondary" style="flex:1; padding:10px;" onclick="pullFromCloud(false, false)">${tr.syncPull}</button>
+          <button class="btn-secondary" style="flex:1; padding:10px;" onclick="pushToCloud(false)">${tr.syncPush}</button>
+        </div>
+        <div style="margin-top:10px;">
+          <button class="btn-danger" style="width:100%;" onclick="disconnectSync()">${tr.syncDisconnect}</button>
+        </div>
+      ` : ''}
+      <div class="modal-actions" style="margin-top:10px;">
+        <button class="btn-secondary" style="width:100%; padding:10px;" onclick="closeModal()">${tr.cancel}</button>
+      </div>
+    `;
+    document.getElementById('modalBackdrop').classList.remove('hidden');
+  }
+
   function activeWorkout() { return editingDraft || state.current; }
   function persistIfCurrent() { if (!editingDraft) saveState(); }
-  function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  function saveState() {
+    state.updatedAt = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    scheduleCloudPush();
+  }
 
   function applyLanguage() {
     const tr = t();
@@ -1094,6 +1491,7 @@
     document.getElementById('btnT60').textContent = tr.t60;
     document.getElementById('btnT90').textContent = tr.t90;
     document.getElementById('btnT120').textContent = tr.t120;
+    updateSyncDot();
     updateTimerToggleBtn();
     renderWorkout();
     renderCalendar();
@@ -1118,6 +1516,29 @@
       }
     }
     return seq;
+  }
+
+  function buildHeaderHtml(group, gIdx) {
+    const tr = t();
+    const titlesHtml = group.exercises
+      .map(ex => `<div class="group-title-line">${escapeHtml(ex.name)}</div>`)
+      .join('');
+
+    const leftControlHtml = group.collapsed
+      ? `<div class="drag-handle" onpointerdown="startDrag(event, ${gIdx})" onclick="event.stopPropagation()" title="${tr.dragTitle}"><span></span><span></span></div>`
+      : '';
+
+    const rightControlHtml = !group.collapsed
+      ? `<button class="icon-btn" onclick="event.stopPropagation(); openEditModal(${gIdx})" title="${tr.editTitle}">✎</button>`
+      : '';
+
+    return `
+      <div class="group-header-clickable">
+        ${leftControlHtml}
+        <div class="group-titles">${titlesHtml}</div>
+      </div>
+      ${rightControlHtml}
+    `;
   }
 
   function renderWorkout() {
@@ -1146,26 +1567,9 @@
       card.dataset.gidx = gIdx;
 
       const isSuperset = group.exercises.length > 1;
-      const titlesHtml = group.exercises
-        .map(ex => `<div class="group-title-line">${escapeHtml(ex.name)}</div>`)
-        .join('');
-
-      // במצב ממוזער: רק ידית הזזה + שם. במצב פתוח: רק שם + כפתור עריכה.
-      const leftControlHtml = group.collapsed
-        ? `<div class="drag-handle" onpointerdown="startDrag(event, ${gIdx})" onclick="event.stopPropagation()" title="${tr.dragTitle}"><span></span><span></span></div>`
-        : '';
-
-      const rightControlHtml = !group.collapsed
-        ? `<button class="icon-btn" onclick="event.stopPropagation(); openEditModal(${gIdx})" title="${tr.editTitle}">✎</button>`
-        : '';
-
       const headerHtml = `
         <div class="group-header" onclick="toggleCollapse(${gIdx})">
-          <div class="group-header-clickable">
-            ${leftControlHtml}
-            <div class="group-titles">${titlesHtml}</div>
-          </div>
-          ${rightControlHtml}
+          ${buildHeaderHtml(group, gIdx)}
         </div>
       `;
 
@@ -1219,7 +1623,6 @@
           </button>
         `;
       } else {
-        // סופרסט מחולק לסבבים
         const seq = getSupersetSequence(group);
         const nextPendingPos = seq.findIndex(item => !group.exercises[item.eIdx].sets[item.sIdx].done);
         let lastDonePos = -1;
@@ -1288,11 +1691,22 @@
     });
   }
 
+  // עדכון DOM ישיר כדי שהאנימציה של הפתיחה/סגירה תפעל חלק ללא טלפורט
   function toggleCollapse(gIdx) {
     const group = activeWorkout().groups[gIdx];
     group.collapsed = !group.collapsed;
     persistIfCurrent();
-    renderWorkout();
+
+    const card = document.querySelector(`#workoutList .group-card[data-gidx="${gIdx}"]`);
+    if (!card) {
+      renderWorkout();
+      return;
+    }
+    card.classList.toggle('collapsed', group.collapsed);
+    const header = card.querySelector('.group-header');
+    if (header) {
+      header.innerHTML = buildHeaderHtml(group, gIdx);
+    }
   }
 
   function updateWeight(gIdx, eIdx, idx, val) {
@@ -1349,10 +1763,12 @@
     renderWorkout();
   }
 
-  // --- Smooth Drag & Drop (FLIP Transform without breaking DOM mid-drag) ---
+  // --- Smooth Drag & Drop with Settle Animation ---
   let dragState = null;
+  let isSettlingDrag = false;
 
   function startDrag(e, gIdx) {
+    if (isSettlingDrag) return;
     e.preventDefault();
     e.stopPropagation();
 
@@ -1428,24 +1844,48 @@
 
   function onDragEnd() {
     if (!dragState) return;
-    const { fromIdx, toIdx, cards } = dragState;
+    const { fromIdx, toIdx, cards, itemHeights, gap, draggedEl } = dragState;
     window.removeEventListener('pointermove', onDragMove);
     window.removeEventListener('pointerup', onDragEnd);
     window.removeEventListener('pointercancel', onDragEnd);
 
-    cards.forEach(c => {
-      c.style.transform = '';
-      c.classList.remove('dragging');
+    dragState = null;
+    isSettlingDrag = true;
+
+    // חישוב היעד המדויק כך שגם כשהסדר לא השתנה וגם כשהוא השתנה — הכרטיס יגלוש למקומו באנימציה
+    let targetDy = 0;
+    if (toIdx > fromIdx) {
+      for (let i = fromIdx + 1; i <= toIdx; i++) {
+        targetDy += itemHeights[i] + gap;
+      }
+    } else if (toIdx < fromIdx) {
+      for (let i = toIdx; i < fromIdx; i++) {
+        targetDy -= itemHeights[i] + gap;
+      }
+    }
+
+    draggedEl.classList.remove('dragging');
+    draggedEl.classList.add('settling');
+
+    requestAnimationFrame(() => {
+      draggedEl.style.transform = `translateY(${targetDy}px)`;
     });
 
-    if (fromIdx !== toIdx) {
-      const w = activeWorkout();
-      const [moved] = w.groups.splice(fromIdx, 1);
-      w.groups.splice(toIdx, 0, moved);
-      persistIfCurrent();
-    }
-    dragState = null;
-    renderWorkout();
+    setTimeout(() => {
+      cards.forEach(c => {
+        c.style.transform = '';
+        c.classList.remove('settling');
+      });
+
+      if (fromIdx !== toIdx) {
+        const w = activeWorkout();
+        const [moved] = w.groups.splice(fromIdx, 1);
+        w.groups.splice(toIdx, 0, moved);
+        persistIfCurrent();
+      }
+      isSettlingDrag = false;
+      renderWorkout();
+    }, 230);
   }
 
   // --- Modals ---
@@ -1714,7 +2154,7 @@
 
   function formatWorkoutText(w) {
     const tr = t();
-    let out = `${w.date}\n${tr.appTitle.replace(' 💪','')}\n`;
+    let out = `${w.date}\n${tr.appTitle}\n`;
     w.groups.forEach(g => {
       out += '\n';
       if (g.note) out += `*${g.note}\n`;
@@ -1822,23 +2262,32 @@
     }
   }
 
-  function playAlarm() {
+  function playBeeps(count, freq = 880, duration = 0.2, step = 0.25) {
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
-      [0, 0.25, 0.5].forEach(delay => {
+      for (let i = 0; i < count; i++) {
+        const delay = i * step;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(880, audioCtx.currentTime + delay);
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
         gain.gain.setValueAtTime(1.0, audioCtx.currentTime + delay);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + delay + 0.2);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + delay + duration);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(audioCtx.currentTime + delay);
-        osc.stop(audioCtx.currentTime + delay + 0.2);
-      });
+        osc.stop(audioCtx.currentTime + delay + duration);
+      }
     } catch (e) {}
+  }
+
+  function playStartBeep() {
+    playBeeps(2);
+  }
+
+  function playAlarm() {
+    playBeeps(3);
 
     if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 400]);
 
@@ -1886,6 +2335,7 @@
       Notification.requestPermission().catch(() => {});
     }
     requestWakeLock();
+    playStartBeep();
     timerEndTime = Date.now() + seconds * 1000;
     localStorage.setItem(TIMER_END_KEY, String(timerEndTime));
     document.getElementById('timerDisplay').classList.remove('ringing');
@@ -1947,6 +2397,9 @@
 
   applyLanguage();
   restoreTimerIfRunning();
+  if (isCloudConfigured()) {
+    pullFromCloud(true, true);
+  }
 </script>
 </body>
 </html>
