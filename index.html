@@ -356,7 +356,9 @@
 </div>
 
 <script>
+  // מפתח קבוע לשמירת נתונים - לא ישתנה בעדכונים עתידיים
   const STORAGE_KEY = 'workout_tracker_v2_data';
+  const TIMER_END_KEY = 'workout_tracker_timer_end';
 
   const DEFAULT_TEMPLATE = {
     date: '30/12/26',
@@ -448,11 +450,10 @@
         return JSON.parse(raw);
       } catch (e) {}
     }
-    const init = {
+    return {
       history: [DEFAULT_TEMPLATE],
       current: cloneAsPending(DEFAULT_TEMPLATE)
     };
-    return init;
   }
 
   function saveState() {
@@ -559,7 +560,6 @@
     s.done = !s.done;
     saveState();
     renderWorkout();
-    // הפעלה אוטומטית של טיימר מנוחה 60 שניות כשמסמנים וי על סט
     if (s.done) {
       startTimer(60);
     }
@@ -673,7 +673,7 @@
     if (tab === 'history') renderHistory();
   }
 
-  // --- טיימר חזק + Date.now + Wake Lock ---
+  // --- טיימר חזק + שמירה ב-localStorage + Wake Lock + Notification ---
   let timerEndTime = null;
   let timerInterval = null;
   let wakeLock = null;
@@ -713,7 +713,17 @@
         osc.stop(audioCtx.currentTime + delay + 0.2);
       });
     } catch (e) {}
+
     if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 400]);
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification('נגמרה המנוחה!', {
+          body: 'זמן לסט הבא',
+          vibrate: [300, 100, 300]
+        });
+      } catch (e) {}
+    }
   }
 
   function updateTimerUI(remainingSec) {
@@ -723,21 +733,16 @@
     el.textContent = `${m}:${s}`;
   }
 
-  function startTimer(seconds) {
-    stopTimer();
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    requestWakeLock();
-    timerEndTime = Date.now() + seconds * 1000;
-    document.getElementById('timerDisplay').classList.remove('ringing');
-    updateTimerUI(seconds);
-
+  function runTimerLoop() {
+    if (timerInterval) clearInterval(timerInterval);
     timerInterval = setInterval(() => {
+      if (!timerEndTime) return;
       const rem = Math.ceil((timerEndTime - Date.now()) / 1000);
       if (rem <= 0) {
         clearInterval(timerInterval);
         timerInterval = null;
         timerEndTime = null;
+        localStorage.removeItem(TIMER_END_KEY);
         updateTimerUI(0);
         document.getElementById('timerDisplay').classList.add('ringing');
         playAlarm();
@@ -748,15 +753,48 @@
     }, 250);
   }
 
+  function startTimer(seconds) {
+    stopTimer();
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+    requestWakeLock();
+    timerEndTime = Date.now() + seconds * 1000;
+    localStorage.setItem(TIMER_END_KEY, String(timerEndTime));
+    document.getElementById('timerDisplay').classList.remove('ringing');
+    updateTimerUI(seconds);
+    runTimerLoop();
+  }
+
   function stopTimer() {
     if (timerInterval) {
       clearInterval(timerInterval);
       timerInterval = null;
     }
     timerEndTime = null;
+    localStorage.removeItem(TIMER_END_KEY);
     document.getElementById('timerDisplay').classList.remove('ringing');
     updateTimerUI(60);
     releaseWakeLock();
+  }
+
+  function restoreTimerIfRunning() {
+    const savedEnd = localStorage.getItem(TIMER_END_KEY);
+    if (!savedEnd) return;
+    const end = parseInt(savedEnd, 10);
+    const rem = Math.ceil((end - Date.now()) / 1000);
+    if (rem > 0) {
+      timerEndTime = end;
+      updateTimerUI(rem);
+      runTimerLoop();
+    } else {
+      localStorage.removeItem(TIMER_END_KEY);
+      updateTimerUI(0);
+      document.getElementById('timerDisplay').classList.add('ringing');
+      playAlarm();
+    }
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -767,11 +805,14 @@
         updateTimerUI(0);
         document.getElementById('timerDisplay').classList.add('ringing');
         playAlarm();
+      } else {
+        updateTimerUI(rem);
       }
     }
   });
 
   renderWorkout();
+  restoreTimerIfRunning();
 </script>
 </body>
 </html>
